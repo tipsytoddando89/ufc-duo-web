@@ -1,1 +1,176 @@
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="UFC Duo" />
+  <title>UFC Duo</title>
+  <style>
+    :root { --dog: #00d9ff; --fav: #ff384c; --bg: #0b0c10; --glass: rgba(24, 27, 36, 0.62); --border: rgba(255, 255, 255, 0.16); }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; width: 100%; overflow: hidden; background: var(--bg); color: #fff; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; }
+    .app { position: relative; height: 100dvh; width: 100vw; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 12px); }
+    .switcher { z-index: 20; display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px 10px; scrollbar-width: none; }
+    .switcher::-webkit-scrollbar { display: none; }
+    .pill { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; background: rgba(255,255,255,0.07); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.14); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
+    .pill.active { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.48); }
+    .dog-txt { color: var(--dog); }
+    .fav-txt { color: var(--fav); }
+    .split { position: relative; flex: 1; display: flex; gap: 2px; overflow: hidden; }
+    .split.horizontal { flex-direction: row; }
+    .split.vertical { flex-direction: column; }
+    .pane { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 10px 10px calc(env(safe-area-inset-bottom, 12px) + 10px); }
+    .pane.dog { background: radial-gradient(circle at 50% 42%, rgba(0, 217, 255, 0.25), #0c0d12 72%); }
+    .pane.fav { background: radial-gradient(circle at 50% 42%, rgba(255, 56, 76, 0.25), #0c0d12 72%); }
+    .pane-top { z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .odds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); font-size: 12px; font-weight: 800; cursor: pointer; }
+    .pane.dog .odds-badge { border: 1px solid rgba(0, 217, 255, 0.55); }
+    .pane.fav .odds-badge { border: 1px solid rgba(255, 56, 76, 0.55); }
+    .tag { font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 999px; }
+    .pane.dog .tag { background: rgba(0, 217, 255, 0.22); color: var(--dog); }
+    .pane.fav .tag { background: rgba(255, 56, 76, 0.22); color: var(--fav); }
+    .yt-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px; background: rgba(255, 0, 51, 0.24); border: 1px solid rgba(255, 70, 90, 0.5); color: #fff; text-decoration: none; font-size: 11px; font-weight: 700; }
+    .portrait-wrap { position: absolute; inset: 42px 0 118px 0; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+    .portrait-wrap img { max-height: 100%; max-width: 96%; object-fit: contain; filter: drop-shadow(0 10px 24px rgba(0,0,0,0.85)); }
+    .split.vertical .portrait-wrap { inset: 36px 0 88px 0; }
+    .stat-card { z-index: 10; padding: 11px 12px; border-radius: 20px; background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--border); }
+    .pane.dog .stat-card { border-top-color: rgba(0, 217, 255, 0.55); }
+    .pane.fav .stat-card { border-top-color: rgba(255, 56, 76, 0.55); }
+    .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+    .fighter-name { font-size: 14px; font-weight: 900; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fighter-meta { font-size: 10px; color: rgba(255,255,255,0.68); font-weight: 600; }
+    .prob { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .pane.dog .prob { color: var(--dog); }
+    .pane.fav .prob { color: var(--fav); }
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.12); }
+    .stat-lbl { font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.52); }
+    .stat-val { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .axis-btn { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; width: 40px; height: 40px; border-radius: 50%; background: rgba(20, 23, 32, 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.32); color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.75); backdrop-filter: blur(10px); display: none; align-items: flex-end; justify-content: center; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 480px; background: #151821; border-top-left-radius: 24px; border-top-right-radius: 24px; border-top: 1px solid rgba(255,255,255,0.2); padding: 20px 18px calc(env(safe-area-inset-bottom, 16px) + 20px); }
+    .modal h3 { font-size: 16px; margin-bottom: 14px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 11px; color: rgba(255,255,255,0.65); margin-bottom: 5px; font-weight: 700; }
+    .field select, .field input { width: 100%; padding: 11px 12px; border-radius: 12px; background: #0d0f15; border: 1px solid rgba(255,255,255,0.18); color: #fff; font-size: 15px; font-weight: 700; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .btn { flex: 1; padding: 12px; border-radius: 12px; border: none; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .btn.cancel { background: rgba(255,255,255,0.1); color: #fff; }
+    .btn.save { background: var(--dog); color: #051014; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="switcher" id="switcher"></div>
+    <div class="split horizontal" id="split">
+      <div class="pane dog" id="leftPane"></div>
+      <button class="axis-btn" id="axisBtn">⇄</button>
+      <div class="pane fav" id="rightPane"></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h3 id="modalTitle">Edit Corner</h3>
+      <div class="field"><label>Fighter</label><select id="fighterSelect"></select></div>
+      <div class="field"><label>American Moneyline</label><input type="number" id="oddsInput" step="5" /></div>
+      <div class="modal-actions"><button class="btn cancel" id="cancelBtn">Cancel</button><button class="btn save" id="saveBtn">Apply</button></div>
+    </div>
+  </div>
+  <script>
+    const yt = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q + " full fight UFC")}`;
+    const ROSTER = [
+      { id: "pereira", name: "Alex Pereira", weight: "Light Heavyweight", record: "12-2-0", reach: "79\"", stance: "Orthodox", slpm: "5.46", td: "0.14", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-10/PEREIRA_ALEX_L_BELT_10-05.png" },
+      { id: "chimaev", name: "Khamzat Chimaev", weight: "Middleweight", record: "14-0-0", reach: "75\"", stance: "Orthodox", slpm: "5.36", td: "4.31", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-10/CHIMAEV_KHAMZAT_L_10-26.png" },
+      { id: "makhachev", name: "Islam Makhachev", weight: "Lightweight", record: "27-1-0", reach: "70.5\"", stance: "Southpaw", slpm: "2.63", td: "3.19", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2025-01/MAKHACHEV_ISLAM_L_BELT_01-18.png" },
+      { id: "topuria", name: "Ilia Topuria", weight: "Featherweight", record: "16-0-0", reach: "69\"", stance: "Orthodox", slpm: "4.69", td: "1.92", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-10/TOPURIA_ILIA_L_BELT_10-26.png" },
+      { id: "gaethje", name: "Justin Gaethje", weight: "Lightweight", record: "25-5-0", reach: "70\"", stance: "Orthodox", slpm: "7.35", td: "0.13", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-04/GAETHJE_JUSTIN_L_04-13.png" },
+      { id: "strickland", name: "Sean Strickland", weight: "Middleweight", record: "29-6-0", reach: "76\"", stance: "Orthodox", slpm: "6.01", td: "0.78", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-06/STRICKLAND_SEAN_L_06-01.png" },
+      { id: "jones", name: "Jon Jones", weight: "Heavyweight", record: "28-1-0", reach: "84.5\"", stance: "Orthodox", slpm: "4.31", td: "1.93", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-11/JONES_JON_L_BELT_11-16.png" },
+      { id: "aspinall", name: "Tom Aspinall", weight: "Heavyweight", record: "15-3-0", reach: "78\"", stance: "Orthodox", slpm: "8.07", td: "3.26", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-07/ASPINALL_TOM_L_BELT_07-27.png" },
+      { id: "holloway", name: "Max Holloway", weight: "Featherweight", record: "26-8-0", reach: "69\"", stance: "Orthodox", slpm: "7.17", td: "0.25", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-10/HOLLOWAY_MAX_L_10-26.png" },
+      { id: "duplessis", name: "Dricus Du Plessis", weight: "Middleweight", record: "22-2-0", reach: "76\"", stance: "Switch", slpm: "6.18", td: "2.72", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-08/DU_PLESSIS_DRICUS_L_BELT_08-17.png" },
+      { id: "oliveira", name: "Charles Oliveira", weight: "Lightweight", record: "35-10-0", reach: "74\"", stance: "Orthodox", slpm: "3.44", td: "2.22", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2024-11/OLIVEIRA_CHARLES_L_11-16.png" },
+      { id: "dvalishvili", name: "Merab Dvalishvili", weight: "Bantamweight", record: "19-4-0", reach: "68\"", stance: "Orthodox", slpm: "4.35", td: "5.89", img: "https://dmxg5wxfqgb4u.cloudfront.net/styles/athlete_bio_full_body/s3/2025-01/DVALISHVILI_MERAB_L_BELT_01-18.png" }
+    ];
+    let matchups = [
+      { id: "m1", a: "aspinall", oddsA: 135, b: "jones", oddsB: -160 },
+      { id: "m2", a: "duplessis", oddsA: 155, b: "chimaev", oddsB: -185 },
+      { id: "m3", a: "topuria", oddsA: 165, b: "makhachev", oddsB: -195 },
+      { id: "m4", a: "oliveira", oddsA: 120, b: "gaethje", oddsB: -145 },
+      { id: "m5", a: "strickland", oddsA: 180, b: "pereira", oddsB: -220 },
+      { id: "m6", a: "holloway", oddsA: 140, b: "dvalishvili", oddsB: -165 }
+    ];
+    let activeIndex = 0, isVertical = false, editingSide = null;
+    const byId = (id) => ROSTER.find(f => f.id === id);
+    const fmtOdds = (o) => (o > 0 ? `+${o}` : `${o}`);
+    const impliedProb = (o) => Math.round((o > 0 ? 100 / (o + 100) : Math.abs(o) / (Math.abs(o) + 100)) * 100);
+    const lastName = (name) => name.split(" ").slice(-1)[0].toUpperCase();
+    function getCorners(m) {
+      const fA = byId(m.a), fB = byId(m.b);
+      return m.oddsA >= m.oddsB ? { left: { fighter: fA, odds: m.oddsA }, right: { fighter: fB, odds: m.oddsB } } : { left: { fighter: fB, odds: m.oddsB }, right: { fighter: fA, odds: m.oddsA } };
+    }
+    function renderSwitcher() {
+      document.getElementById("switcher").innerHTML = matchups.map((m, idx) => {
+        const { left, right } = getCorners(m);
+        return `<button class="pill ${idx === activeIndex ? "active" : ""}" onclick="selectMatchup(${idx})"><span class="dog-txt">${lastName(left.fighter.name)} ${fmtOdds(left.odds)}</span><span style="opacity:.45">vs</span><span class="fav-txt">${lastName(right.fighter.name)} ${fmtOdds(right.odds)}</span></button>`;
+      }).join("");
+    }
+    function renderPane(elId, corner, isDog) {
+      const { fighter, odds } = corner;
+      const side = isDog ? "left" : "right";
+      document.getElementById(elId).innerHTML = `
+        <div class="pane-top">
+          <div class="odds-badge" onclick="openEditor('${side}')"><span class="tag">${isDog ? "DOG" : "FAV"}</span><span>${fmtOdds(odds)}</span><span style="opacity:.6;font-size:10px">▾</span></div>
+          <a class="yt-btn" href="${yt(fighter.name)}" target="_blank" rel="noopener">▶ Fight</a>
+        </div>
+        <div class="portrait-wrap"><img src="${fighter.img}" alt="${fighter.name}" /></div>
+        <div class="stat-card">
+          <div class="card-head">
+            <div style="min-width:0"><div class="fighter-name">${fighter.name}</div><div class="fighter-meta">${fighter.record} • ${fighter.stance}</div></div>
+            <div class="prob">${impliedProb(odds)}%</div>
+          </div>
+          <div class="stats-row">
+            <div><div class="stat-lbl">REACH</div><div class="stat-val">${fighter.reach}</div></div>
+            <div><div class="stat-lbl">SLpM</div><div class="stat-val">${fighter.slpm}</div></div>
+            <div><div class="stat-lbl">TD AVG</div><div class="stat-val">${fighter.td}</div></div>
+          </div>
+        </div>`;
+    }
+    function render() {
+      renderSwitcher();
+      const { left, right } = getCorners(matchups[activeIndex]);
+      renderPane("leftPane", left, true);
+      renderPane("rightPane", right, false);
+    }
+    window.selectMatchup = (idx) => { activeIndex = idx; render(); };
+    document.getElementById("axisBtn").onclick = () => {
+      isVertical = !isVertical;
+      document.getElementById("split").className = `split ${isVertical ? "vertical" : "horizontal"}`;
+      document.getElementById("axisBtn").textContent = isVertical ? "⇅" : "⇄";
+    };
+    const selectEl = document.getElementById("fighterSelect");
+    selectEl.innerHTML = ROSTER.map(f => `<option value="${f.id}">${f.name} (${f.weight})</option>`).join("");
+    window.openEditor = (side) => {
+      editingSide = side;
+      const target = getCorners(matchups[activeIndex])[side];
+      document.getElementById("modalTitle").textContent = side === "left" ? "Edit Underdog Corner" : "Edit Favorite Corner";
+      selectEl.value = target.fighter.id;
+      document.getElementById("oddsInput").value = target.odds;
+      document.getElementById("modalBackdrop").classList.add("open");
+    };
+    document.getElementById("cancelBtn").onclick = () => document.getElementById("modalBackdrop").classList.remove("open");
+    document.getElementById("saveBtn").onclick = () => {
+      const m = matchups[activeIndex], corners = getCorners(m);
+      const newFighterId = selectEl.value, newOdds = parseInt(document.getElementById("oddsInput").value, 10) || 100;
+      matchups[activeIndex] = editingSide === "left"
+        ? { ...m, a: newFighterId, oddsA: newOdds, b: corners.right.fighter.id, oddsB: corners.right.odds }
+        : { ...m, a: corners.left.fighter.id, oddsA: corners.left.odds, b: newFighterId, oddsB: newOdds };
+      document.getElementById("modalBackdrop").classList.remove("open");
+      render();
+    };
+    render();
+  </script>
+</body>
+</html>
