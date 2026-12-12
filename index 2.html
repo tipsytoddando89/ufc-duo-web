@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="UFC Duo" />
+  <title>UFC Duo</title>
+  <style>
+    :root {
+      --dog: #00d9ff;
+      --fav: #ff384c;
+      --bg: #0b0c10;
+      --glass: rgba(24, 27, 36, 0.65);
+      --border: rgba(255, 255, 255, 0.16);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%; width: 100%; overflow: hidden;
+      background: var(--bg); color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+    }
+    .app {
+      position: relative; height: 100dvh; width: 100vw;
+      display: flex; flex-direction: column;
+      padding-top: env(safe-area-inset-top, 10px);
+    }
+    .countdown-bar {
+      z-index: 25;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin: 4px 12px 2px;
+      padding: 7px 12px;
+      border-radius: 14px;
+      background: linear-gradient(90deg, rgba(0, 217, 255, 0.14), rgba(24, 27, 36, 0.78) 50%, rgba(255, 56, 76, 0.14));
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 11px;
+    }
+    .cd-event { font-weight: 800; letter-spacing: 0.3px; color: rgba(255,255,255,0.92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cd-event span { color: var(--dog); font-weight: 900; margin-right: 5px; }
+    .cd-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 8px;
+      font-size: 10px; font-weight: 800;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: rgba(255,255,255,0.75);
+      cursor: pointer;
+    }
+    .live-pill.online {
+      background: rgba(0, 217, 255, 0.16);
+      border-color: rgba(0, 217, 255, 0.5);
+      color: var(--dog);
+    }
+    .cd-clock {
+      font-variant-numeric: tabular-nums;
+      font-weight: 900; font-size: 12px; letter-spacing: 0.6px;
+      color: #fff;
+      background: rgba(0,0,0,0.42);
+      padding: 3px 9px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .cd-clock.live { color: #ff384c; border-color: rgba(255, 56, 76, 0.55); animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+    .switcher {
+      z-index: 20; display: flex; gap: 8px; overflow-x: auto;
+      padding: 7px 12px 8px; scrollbar-width: none;
+    }
+    .switcher::-webkit-scrollbar { display: none; }
+    .pill {
+      flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+      padding: 8px 13px; border-radius: 999px;
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .pill.active { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.48); }
+    .dog-txt { color: var(--dog); }
+    .fav-txt { color: var(--fav); }
+
+    .split { position: relative; flex: 1; display: flex; gap: 2px; overflow: hidden; }
+    .split.horizontal { flex-direction: row; }
+    .split.vertical { flex-direction: column; }
+    .pane {
+      position: relative; flex: 1; display: flex; flex-direction: column;
+      justify-content: space-between; overflow: hidden;
+      padding: 10px 10px 8px;
+    }
+    .pane.dog { background: radial-gradient(circle at 50% 42%, rgba(0, 217, 255, 0.25), #0c0d12 72%); }
+    .pane.fav { background: radial-gradient(circle at 50% 42%, rgba(255, 56, 76, 0.25), #0c0d12 72%); }
+    .pane-top { z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .odds-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: 999px;
+      background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .pane.dog .odds-badge { border: 1px solid rgba(0, 217, 255, 0.55); }
+    .pane.fav .odds-badge { border: 1px solid rgba(255, 56, 76, 0.55); }
+    .tag { font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 999px; }
+    .pane.dog .tag { background: rgba(0, 217, 255, 0.22); color: var(--dog); }
+    .pane.fav .tag { background: rgba(255, 56, 76, 0.22); color: var(--fav); }
+    .yt-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 6px 10px; border-radius: 999px;
+      background: rgba(255, 0, 51, 0.24); border: 1px solid rgba(255, 70, 90, 0.5);
+      color: #fff; text-decoration: none; font-size: 11px; font-weight: 700;
+    }
+    .portrait-wrap {
+      position: absolute; inset: 40px 0 64px 0;
+      display: flex; align-items: flex-end; justify-content: center;
+      pointer-events: none;
+    }
+    .portrait-wrap img {
+      max-height: 100%; max-width: 96%; object-fit: contain;
+      filter: drop-shadow(0 10px 24px rgba(0,0,0,0.85));
+    }
+    .split.vertical .portrait-wrap { inset: 34px 0 54px 0; }
+    .stat-card {
+      z-index: 10; padding: 9px 11px; border-radius: 18px;
+      background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--border);
+    }
+    .pane.dog .stat-card { border-top-color: rgba(0, 217, 255, 0.55); }
+    .pane.fav .stat-card { border-top-color: rgba(255, 56, 76, 0.55); }
+    .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .fighter-name { font-size: 13px; font-weight: 900; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fighter-meta { font-size: 10px; color: rgba(255,255,255,0.68); font-weight: 600; }
+    .prob { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .pane.dog .prob { color: var(--dog); }
+    .pane.fav .prob { color: var(--fav); }
+
+    /* Liquid Glass Tale-of-the-Tape Comparison Deck */
+    .tape-deck {
+      z-index: 25;
+      margin: 4px 10px calc(env(safe-area-inset-bottom, 10px) + 4px);
+      padding: 10px 13px 11px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(30, 34, 46, 0.72), rgba(16, 18, 25, 0.86));
+      backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 -6px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.16);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .tape-row { display: flex; flex-direction: column; gap: 4px; }
+    .tape-labels {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+    .tape-val-dog { color: var(--dog); min-width: 44px; text-align: left; }
+    .tape-val-dog.edge { text-shadow: 0 0 10px rgba(0, 217, 255, 0.7); font-weight: 900; }
+    .tape-val-fav { color: var(--fav); min-width: 44px; text-align: right; }
+    .tape-val-fav.edge { text-shadow: 0 0 10px rgba(255, 56, 76, 0.7); font-weight: 900; }
+    .tape-metric {
+      font-size: 9px; font-weight: 900; letter-spacing: 0.9px;
+      color: rgba(255,255,255,0.62); text-transform: uppercase;
+    }
+    .tape-track {
+      position: relative; height: 7px; width: 100%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      display: flex; align-items: center;
+    }
+    .tape-fill-dog {
+      height: 100%;
+      background: linear-gradient(90deg, rgba(0, 217, 255, 0.35), var(--dog));
+      box-shadow: 0 0 10px rgba(0, 217, 255, 0.55);
+      border-radius: 999px 0 0 999px;
+      transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tape-divider {
+      width: 2px; height: 100%;
+      background: rgba(255, 255, 255, 0.55);
+      flex-shrink: 0;
+    }
+    .tape-fill-fav {
+      height: 100%;
+      background: linear-gradient(90deg, var(--fav), rgba(255, 56, 76, 0.35));
+      box-shadow: 0 0 10px rgba(255, 56, 76, 0.55);
+      border-radius: 0 999px 999px 0;
+      transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .axis-btn {
+      position: absolute; top: 48%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 30; width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(20, 23, 32, 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.32); color: #fff;
+      font-size: 15px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(0,0,0,0.75); backdrop-filter: blur(10px);
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 480px; background: #151821;
+      border-top-left-radius: 24px; border-top-right-radius: 24px;
+      border-top: 1px solid rgba(255,255,255,0.2);
+      padding: 20px 18px calc(env(safe-area-inset-bottom, 16px) + 20px);
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 14px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 11px; color: rgba(255,255,255,0.65); margin-bottom: 5px; font-weight: 700; }
+    .field select, .field input {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      background: #0d0f15; border: 1px solid rgba(255,255,255,0.18);
+      color: #fff; font-size: 15px; font-weight: 700;
+    }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .btn { flex: 1; padding: 12px; border-radius: 12px; border: none; font-size: 14px; font-weight: 800; cursor: pointer; }
+    .btn.cancel { background: rgba(255,255,255,0.1); color: #fff; }
+    .btn.save { background: var(--dog); color: #051014; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="countdown-bar">
+      <div class="cd-event" id="cdEvent"><span>UFC 335</span>LOADING...</div>
+      <div class="cd-right">
+        <button class="live-pill" id="oddsSyncBtn" title="Refresh live odds">↻ UFC 335</button>
+        <div class="cd-clock" id="cdClock">--h --m --s</div>
+      </div>
+    </div>
+    <div class="switcher" id="switcher"></div>
+    <div class="split horizontal" id="split">
+      <div class="pane dog" id="leftPane"></div>
+      <button class="axis-btn" id="axisBtn">⇄</button>
+      <div class="pane fav" id="rightPane"></div>
+    </div>
+    <div class="tape-deck" id="tapeDeck"></div>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <h3 id="modalTitle">Edit Corner</h3>
+      <div class="field"><label>Fighter</label><select id="fighterSelect"></select></div>
+      <div class="field"><label>American Moneyline</label><input type="number" id="oddsInput" step="5" /></div>
+      <div class="modal-actions">
+        <button class="btn cancel" id="cancelBtn">Cancel</button>
+        <button class="btn save" id="saveBtn">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Official UFC 335 Schedule at T-Mobile Arena, Las Vegas (Dec 12, 2026 PST)
+    const EVENTS = [
+      { title: "UFC 335 Early Prelims", start: "2026-12-12T14:00:00-08:00", end: "2026-12-12T16:00:00-08:00" },
+      { title: "UFC 335 Prelims", start: "2026-12-12T16:00:00-08:00", end: "2026-12-12T18:00:00-08:00" },
+      { title: "UFC 335 Main Card: Oliveira vs Lopes", start: "2026-12-12T18:00:00-08:00", end: "2026-12-12T21:30:00-08:00" }
+    ];
+
+    let liveNextStart = null;
+
+    function updateCountdown() {
+      const now = Date.now();
+      const evEl = document.getElementById("cdEvent");
+      const clkEl = document.getElementById("cdClock");
+
+      const live = EVENTS.find(e => now >= Date.parse(e.start) && now <= Date.parse(e.end));
+      if (live) {
+        evEl.innerHTML = `<span style="color:#ff384c">● LIVE</span>${live.title}`;
+        clkEl.textContent = "ON NOW";
+        clkEl.className = "cd-clock live";
+        return;
+      }
+
+      const next = EVENTS.find(e => Date.parse(e.start) > now);
+      const targetTime = liveNextStart || (next ? Date.parse(next.start) : null);
+      if (!targetTime) {
+        evEl.innerHTML = `<span>UFC 335</span>T-Mobile Arena`;
+        clkEl.textContent = "FINAL";
+        return;
+      }
+
+      const diff = targetTime - now;
+      if (diff <= 0) {
+        evEl.innerHTML = `<span style="color:#ff384c">● LIVE</span>UFC 335 Active`;
+        clkEl.textContent = "LIVE";
+        clkEl.className = "cd-clock live";
+        return;
+      }
+
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+
+      evEl.innerHTML = `<span>NEXT</span>${next ? next.title : "UFC 335"}`;
+      clkEl.className = "cd-clock";
+      clkEl.textContent = `${d > 0 ? d + "d " : ""}${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+    }
+    setInterval(updateCountdown, 1000);
+    updateCountdown();
+
+    function fallbackPortrait(name, color) {
+      const initials = name.split(" ").map(p => p[0]).join("").slice(0, 2).toUpperCase();
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 380">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${color}" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#0b0c10" stop-opacity="0.95"/>
+          </linearGradient>
+        </defs>
+        <circle cx="130" cy="72" r="34" fill="url(#g)" stroke="${color}" stroke-width="2"/>
+        <path d="M68 155 C68 122, 192 122, 192 155 L208 265 L176 268 L166 195 L164 365 L136 365 L130 258 L124 365 L96 365 L94 195 L84 268 L52 265 Z" fill="url(#g)" stroke="${color}" stroke-width="2"/>
+        <text x="130" y="215" text-anchor="middle" fill="#ffffff" font-family="-apple-system, sans-serif" font-weight="900" font-size="34" opacity="0.85">${initials}</text>
+      </svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
+    const yt = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q + " full fight UFC")}`;
+
+    // Full 26-Fighter UFC 335 Roster (Main Card, Prelims, Early Prelims)
+    const ROSTER = [
+      { id: "oliveira", name: "Charles Oliveira", weight: "Lightweight (BMF)", record: "37-11-0", reach: "74\"", stance: "Orthodox", slpm: "3.44", td: "2.22", img: "https://a.espncdn.com/i/headshots/mma/players/full/2504169.png" },
+      { id: "lopes", name: "Diego Lopes", weight: "Lightweight (BMF)", record: "28-8-0", reach: "72\"", stance: "Orthodox", slpm: "4.18", td: "0.75", img: "https://a.espncdn.com/i/headshots/mma/players/full/4350812.png" },
+      { id: "pereira", name: "Alex Pereira", weight: "Heavyweight", record: "13-4-0", reach: "79\"", stance: "Orthodox", slpm: "5.46", td: "0.14", img: "https://a.espncdn.com/i/headshots/mma/players/full/4705658.png" },
+      { id: "pavlovich", name: "Sergei Pavlovich", weight: "Heavyweight", record: "21-3-0", reach: "84\"", stance: "Orthodox", slpm: "8.05", td: "0.35", img: "https://a.espncdn.com/i/headshots/mma/players/full/4350949.png" },
+      { id: "moreno", name: "Brandon Moreno", weight: "Flyweight", record: "24-10-2", reach: "70\"", stance: "Orthodox", slpm: "3.89", td: "1.65", img: "https://a.espncdn.com/i/headshots/mma/players/full/3932944.png" },
+      { id: "johnson", name: "Charles Johnson", weight: "Flyweight", record: "20-9-0", reach: "70\"", stance: "Switch", slpm: "4.65", td: "0.72", img: "https://a.espncdn.com/i/headshots/mma/players/full/4350911.png" },
+      { id: "green", name: "King Green", weight: "Catchweight (165)", record: "36-18-1", reach: "71\"", stance: "Orthodox", slpm: "6.42", td: "1.18", img: "https://a.espncdn.com/i/headshots/mma/players/full/2554705.png" },
+      { id: "gordon", name: "Jared Gordon", weight: "Catchweight (165)", record: "21-10-0", reach: "68\"", stance: "Orthodox", slpm: "5.31", td: "2.05", img: "https://a.espncdn.com/i/headshots/mma/players/full/3155422.png" },
+      { id: "pinas", name: "Damian Pinas", weight: "Light Heavyweight", record: "11-1-0", reach: "79\"", stance: "Orthodox", slpm: "5.12", td: "1.40", img: "" },
+      { id: "ewert", name: "Chris Ewert", weight: "Light Heavyweight", record: "9-2-0", reach: "75\"", stance: "Orthodox", slpm: "3.85", td: "0.90", img: "" },
+      { id: "ewing", name: "Ethyn Ewing", weight: "Bantamweight", record: "10-2-0", reach: "69\"", stance: "Orthodox", slpm: "4.40", td: "1.80", img: "" },
+      { id: "phillips", name: "Kyler Phillips", weight: "Bantamweight", record: "12-5-0", reach: "72\"", stance: "Orthodox", slpm: "5.48", td: "3.15", img: "https://a.espncdn.com/i/headshots/mma/players/full/4293496.png" },
+      { id: "padilla", name: "Chris Padilla", weight: "Lightweight", record: "18-6-1", reach: "74\"", stance: "Orthodox", slpm: "4.75", td: "1.60", img: "https://a.espncdn.com/i/headshots/mma/players/full/4350875.png" },
+      { id: "hooper", name: "Chase Hooper", weight: "Lightweight", record: "17-5-1", reach: "74\"", stance: "Southpaw", slpm: "4.62", td: "2.45", img: "https://a.espncdn.com/i/headshots/mma/players/full/4399725.png" },
+      { id: "haddon", name: "Cody Haddon", weight: "Bantamweight", record: "9-1-0", reach: "69\"", stance: "Orthodox", slpm: "5.20", td: "2.10", img: "" },
+      { id: "gutierrez", name: "Chris Gutierrez", weight: "Bantamweight", record: "22-7-2", reach: "67\"", stance: "Switch", slpm: "4.76", td: "0.42", img: "https://a.espncdn.com/i/headshots/mma/players/full/3954341.png" },
+      { id: "pasley", name: "Quentin Pasley", weight: "Catchweight (221.5)", record: "4-0-0", reach: "78\"", stance: "Orthodox", slpm: "4.95", td: "1.50", img: "" },
+      { id: "tafa", name: "Junior Tafa", weight: "Catchweight (221.5)", record: "7-6-0", reach: "75\"", stance: "Orthodox", slpm: "4.35", td: "0.20", img: "https://a.espncdn.com/i/headshots/mma/players/full/4904884.png" },
+      { id: "montague", name: "Michelle Montague", weight: "Women's Bantamweight", record: "8-0-0", reach: "68\"", stance: "Orthodox", slpm: "3.90", td: "3.80", img: "" },
+      { id: "cavalcanti", name: "Jacqueline Cavalcanti", weight: "Women's Bantamweight", record: "10-2-0", reach: "70\"", stance: "Orthodox", slpm: "5.65", td: "0.50", img: "https://a.espncdn.com/i/headshots/mma/players/full/4922905.png" },
+      { id: "wellmaker", name: "Malcolm Wellmaker", weight: "Featherweight", record: "10-3-0", reach: "71\"", stance: "Orthodox", slpm: "4.85", td: "1.10", img: "" },
+      { id: "yannis", name: "John Yannis", weight: "Featherweight", record: "10-5-0", reach: "70\"", stance: "Orthodox", slpm: "4.20", td: "1.45", img: "" },
+      { id: "dyer", name: "Shanelle Dyer", weight: "Women's Strawweight", record: "8-1-0", reach: "65\"", stance: "Orthodox", slpm: "4.70", td: "0.85", img: "" },
+      { id: "hill", name: "Angela Hill", weight: "Women's Strawweight", record: "19-16-0", reach: "64\"", stance: "Orthodox", slpm: "5.41", td: "0.74", img: "https://a.espncdn.com/i/headshots/mma/players/full/3153106.png" },
+      { id: "conceicao", name: "Roque Conceicao", weight: "Flyweight", record: "12-3-0", reach: "68\"", stance: "Orthodox", slpm: "4.15", td: "1.95", img: "" },
+      { id: "rojas", name: "Nilson Rojas", weight: "Flyweight", record: "9-1-0", reach: "63\"", stance: "Southpaw", slpm: "3.95", td: "1.60", img: "" }
+    ];
+
+    // All 13 UFC 335 Matchups (DraftKings Moneylines)
+    let matchups = [
+      { id: "u335-1", a: "lopes", oddsA: 136, b: "oliveira", oddsB: -162, book: "UFC 335" },
+      { id: "u335-2", a: "pereira", oddsA: 154, b: "pavlovich", oddsB: -185, book: "UFC 335" },
+      { id: "u335-3", a: "johnson", oddsA: 200, b: "moreno", oddsB: -245, book: "UFC 335" },
+      { id: "u335-4", a: "gordon", oddsA: 190, b: "green", oddsB: -230, book: "UFC 335" },
+      { id: "u335-5", a: "ewert", oddsA: 800, b: "pinas", oddsB: -1350, book: "UFC 335" },
+      { id: "u335-6", a: "phillips", oddsA: 230, b: "ewing", oddsB: -285, book: "UFC 335" },
+      { id: "u335-7", a: "hooper", oddsA: 150, b: "padilla", oddsB: -180, book: "UFC 335" },
+      { id: "u335-8", a: "gutierrez", oddsA: 285, b: "haddon", oddsB: -360, book: "UFC 335" },
+      { id: "u335-9", a: "tafa", oddsA: 275, b: "pasley", oddsB: -345, book: "UFC 335" },
+      { id: "u335-10", a: "cavalcanti", oddsA: 136, b: "montague", oddsB: -162, book: "UFC 335" },
+      { id: "u335-11", a: "yannis", oddsA: 136, b: "wellmaker", oddsB: -162, book: "UFC 335" },
+      { id: "u335-12", a: "hill", oddsA: 210, b: "dyer", oddsB: -260, book: "UFC 335" },
+      { id: "u335-13", a: "rojas", oddsA: 180, b: "conceicao", oddsB: -220, book: "UFC 335" }
+    ];
+
+    let activeIndex = 0, isVertical = false, editingSide = null;
+    const byId = (id) => ROSTER.find(f => f.id === id) || { id, name: id, weight: "UFC 335", record: "PRO", reach: "—", stance: "—", slpm: "—", td: "—", img: "" };
+    const fmtOdds = (o) => (o > 0 ? `+${o}` : `${o}`);
+    const impliedProb = (o) => Math.round((o > 0 ? 100 / (o + 100) : Math.abs(o) / (Math.abs(o) + 100)) * 100);
+    const lastName = (name) => name.split(" ").slice(-1)[0].toUpperCase();
+
+    function findOrCreateFighter(fullName) {
+      const clean = fullName.trim().toLowerCase();
+      let found = ROSTER.find(f => f.name.toLowerCase() === clean || f.name.toLowerCase().includes(clean.split(" ").slice(-1)[0]));
+      if (!found) {
+        const slug = clean.replace(/[^a-z0-9]+/g, "_");
+        found = { id: slug, name: fullName, weight: "UFC Bout", record: "LIVE LINE", reach: "—", stance: "PRO", slpm: "—", td: "—", img: "" };
+        ROSTER.push(found);
+        refreshSelectOptions();
+      }
+      return found;
+    }
+
+    async function syncLiveOdds() {
+      const btn = document.getElementById("oddsSyncBtn");
+      btn.textContent = "↻ SYNCING";
+      try {
+        const res = await fetch("/api/odds");
+        if (!res.ok) throw new Error("API unavailable");
+        const data = await res.json();
+        if (!Array.isArray(data.events) || data.events.length === 0) throw new Error("No active markets");
+
+        const liveMatchups = [];
+        for (const ev of data.events) {
+          const book = ev.bookmakers?.find(b => ["draftkings", "fanduel", "betmgm", "caesars"].includes(b.key)) || ev.bookmakers?.[0];
+          const h2h = book?.markets?.find(m => m.key === "h2h");
+          if (!h2h || h2h.outcomes?.length < 2) continue;
+
+          const o1 = h2h.outcomes[0];
+          const o2 = h2h.outcomes[1];
+          const f1 = findOrCreateFighter(o1.name);
+          const f2 = findOrCreateFighter(o2.name);
+
+          liveMatchups.push({
+            id: ev.id,
+            a: f1.id,
+            oddsA: Math.round(o1.price),
+            b: f2.id,
+            oddsB: Math.round(o2.price),
+            book: book.title || "LIVE"
+          });
+        }
+
+        if (liveMatchups.length > 0) {
+          matchups = liveMatchups;
+          activeIndex = 0;
+          btn.textContent = `● ${liveMatchups[0].book.toUpperCase()}`;
+          btn.className = "live-pill online";
+          render();
+          return;
+        }
+      } catch (e) {
+        btn.textContent = "↻ UFC 335";
+        btn.className = "live-pill";
+      }
+    }
+
+    document.getElementById("oddsSyncBtn").onclick = syncLiveOdds;
+
+    function getCorners(m) {
+      const fA = byId(m.a), fB = byId(m.b);
+      return m.oddsA >= m.oddsB
+        ? { left: { fighter: fA, odds: m.oddsA }, right: { fighter: fB, odds: m.oddsB } }
+        : { left: { fighter: fB, odds: m.oddsB }, right: { fighter: fA, odds: m.oddsA } };
+    }
+
+    function renderSwitcher() {
+      document.getElementById("switcher").innerHTML = matchups.map((m, idx) => {
+        const { left, right } = getCorners(m);
+        return `<button class="pill ${idx === activeIndex ? "active" : ""}" onclick="selectMatchup(${idx})">
+          <span class="dog-txt">${lastName(left.fighter.name)} ${fmtOdds(left.odds)}</span>
+          <span style="opacity:.45">vs</span>
+          <span class="fav-txt">${lastName(right.fighter.name)} ${fmtOdds(right.odds)}</span>
+        </button>`;
+      }).join("");
+    }
+
+    function renderPane(elId, corner, isDog) {
+      const { fighter, odds } = corner;
+      const side = isDog ? "left" : "right";
+      const accent = isDog ? "#00d9ff" : "#ff384c";
+      const fb = fallbackPortrait(fighter.name, accent);
+      const imgSrc = fighter.img || fb;
+
+      document.getElementById(elId).innerHTML = `
+        <div class="pane-top">
+          <div class="odds-badge" onclick="openEditor('${side}')">
+            <span class="tag">${isDog ? "DOG" : "FAV"}</span>
+            <span>${fmtOdds(odds)}</span>
+            <span style="opacity:.6;font-size:10px">▾</span>
+          </div>
+          <a class="yt-btn" href="${yt(fighter.name)}" target="_blank" rel="noopener">▶ Fight</a>
+        </div>
+        <div class="portrait-wrap">
+          <img src="${imgSrc}" alt="${fighter.name}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${fb}';" />
+        </div>
+        <div class="stat-card">
+          <div class="card-head">
+            <div style="min-width:0">
+              <div class="fighter-name">${fighter.name}</div>
+              <div class="fighter-meta">${fighter.record} • ${fighter.stance}</div>
+            </div>
+            <div class="prob">${impliedProb(odds)}%</div>
+          </div>
+        </div>`;
+    }
+
+    function parseNum(val) {
+      const n = parseFloat(String(val).replace(/[^0-9.]/g, ""));
+      return isNaN(n) ? 0 : n;
+    }
+
+    function renderTape(leftFighter, rightFighter) {
+      const metrics = [
+        { label: "REACH", rawA: leftFighter.reach, rawB: rightFighter.reach },
+        { label: "STRIKES / MIN", rawA: leftFighter.slpm, rawB: rightFighter.slpm },
+        { label: "TAKEDOWN AVG", rawA: leftFighter.td, rawB: rightFighter.td }
+      ];
+
+      document.getElementById("tapeDeck").innerHTML = metrics.map(m => {
+        const a = parseNum(m.rawA);
+        const b = parseNum(m.rawB);
+        const total = a + b;
+        const pctA = total > 0 ? Math.min(82, Math.max(18, Math.round((a / total) * 100))) : 50;
+        const pctB = 100 - pctA;
+        const edgeA = a > b && a > 0;
+        const edgeB = b > a && b > 0;
+
+        return `<div class="tape-row">
+          <div class="tape-labels">
+            <span class="tape-val-dog ${edgeA ? "edge" : ""}">${m.rawA || "—"}</span>
+            <span class="tape-metric">${m.label}</span>
+            <span class="tape-val-fav ${edgeB ? "edge" : ""}">${m.rawB || "—"}</span>
+          </div>
+          <div class="tape-track">
+            <div class="tape-fill-dog" style="width:${pctA}%"></div>
+            <div class="tape-divider"></div>
+            <div class="tape-fill-fav" style="width:${pctB}%"></div>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function render() {
+      renderSwitcher();
+      const { left, right } = getCorners(matchups[activeIndex]);
+      renderPane("leftPane", left, true);
+      renderPane("rightPane", right, false);
+      renderTape(left.fighter, right.fighter);
+    }
+
+    window.selectMatchup = (idx) => { activeIndex = idx; render(); };
+
+    document.getElementById("axisBtn").onclick = () => {
+      isVertical = !isVertical;
+      document.getElementById("split").className = `split ${isVertical ? "vertical" : "horizontal"}`;
+      document.getElementById("axisBtn").textContent = isVertical ? "⇅" : "⇄";
+    };
+
+    const selectEl = document.getElementById("fighterSelect");
+    function refreshSelectOptions() {
+      selectEl.innerHTML = ROSTER.map(f => `<option value="${f.id}">${f.name} (${f.weight})</option>`).join("");
+    }
+    refreshSelectOptions();
+
+    window.openEditor = (side) => {
+      editingSide = side;
+      const target = getCorners(matchups[activeIndex])[side];
+      document.getElementById("modalTitle").textContent = side === "left" ? "Edit Underdog Corner" : "Edit Favorite Corner";
+      selectEl.value = target.fighter.id;
+      document.getElementById("oddsInput").value = target.odds;
+      document.getElementById("modalBackdrop").classList.add("open");
+    };
+
+    document.getElementById("cancelBtn").onclick = () => document.getElementById("modalBackdrop").classList.remove("open");
+
+    document.getElementById("saveBtn").onclick = () => {
+      const m = matchups[activeIndex], corners = getCorners(m);
+      const newFighterId = selectEl.value, newOdds = parseInt(document.getElementById("oddsInput").value, 10) || 100;
+      matchups[activeIndex] = editingSide === "left"
+        ? { ...m, a: newFighterId, oddsA: newOdds, b: corners.right.fighter.id, oddsB: corners.right.odds }
+        : { ...m, a: corners.left.fighter.id, oddsA: corners.left.odds, b: newFighterId, oddsB: newOdds };
+      document.getElementById("modalBackdrop").classList.remove("open");
+      render();
+    };
+
+    render();
+    syncLiveOdds();
+  </script>
+</body>
+</html>
