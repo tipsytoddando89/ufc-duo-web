@@ -6,90 +6,173 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="UFC Duo" />
+  <meta name="theme-color" content="#07080c" />
   <title>UFC Duo · UFC 335</title>
   <style>
-    :root { --dog: #00d9ff; --fav: #ff384c; --gold: #f5c451; --bg: #0b0c10; --glass: rgba(24, 27, 36, 0.62); --border: rgba(255, 255, 255, 0.16); }
+    :root {
+      --dog: #00d9ff; --fav: #ff384c; --gold: #f5c451; --bg: #07080c;
+      --mx: 30%; --my: 0%;
+      --ease-spring: cubic-bezier(.2, .9, .25, 1.15);
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body { height: 100%; width: 100%; overflow: hidden; background: var(--bg); color: #fff; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; }
-    .app { position: relative; height: 100dvh; width: 100vw; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 12px); padding-left: env(safe-area-inset-left, 0); padding-right: env(safe-area-inset-right, 0); }
-    .event-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 14px 0; }
-    .event-title { font-size: 13px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+    html, body { height: 100%; width: 100%; overflow: hidden; background: var(--bg); color: #fff; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; -webkit-user-select: none; user-select: none; }
+    button { font-family: inherit; }
+
+    /* ---------- Liquid Glass ---------- */
+    .lg {
+      position: relative; isolation: isolate;
+      background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.05) 38%, rgba(255,255,255,.02) 62%, rgba(255,255,255,.09));
+      backdrop-filter: blur(22px) saturate(190%) brightness(1.06);
+      -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.06);
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.5),
+        inset 0 -1px 0 rgba(255,255,255,.08),
+        inset 0 0 22px rgba(255,255,255,.05),
+        0 10px 30px rgba(0,0,0,.45);
+    }
+    /* refracted rim: bright on two opposite corners */
+    .lg::before {
+      content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+      background: linear-gradient(135deg, rgba(255,255,255,.85), rgba(255,255,255,0) 32%, rgba(255,255,255,0) 66%, rgba(255,255,255,.4));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+    /* specular highlight that follows your finger */
+    .lg::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+      background: radial-gradient(140px 70px at var(--mx) var(--my), rgba(255,255,255,.22), transparent 70%);
+      mix-blend-mode: screen; transition: background-position .2s;
+    }
+    .lg > * { position: relative; z-index: 2; }
+    .lg.tint-dog { background: linear-gradient(135deg, rgba(0,217,255,.22), rgba(0,217,255,.05) 40%, rgba(255,255,255,.02) 62%, rgba(0,217,255,.12)); border-color: rgba(0,217,255,.3); }
+    .lg.tint-fav { background: linear-gradient(135deg, rgba(255,56,76,.22), rgba(255,56,76,.05) 40%, rgba(255,255,255,.02) 62%, rgba(255,56,76,.12)); border-color: rgba(255,56,76,.3); }
+    .lg.press { transition: transform .35s var(--ease-spring); }
+    .lg.press:active { transform: scale(.94); }
+
+    /* ---------- Layout ---------- */
+    .app { position: relative; height: 100dvh; width: 100vw; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 10px); padding-left: env(safe-area-inset-left, 0); padding-right: env(safe-area-inset-right, 0); }
+    .ambient { position: fixed; inset: -20%; z-index: 0; pointer-events: none; background: radial-gradient(40% 50% at 22% 55%, rgba(0,217,255,.16), transparent 70%), radial-gradient(40% 50% at 78% 55%, rgba(255,56,76,.16), transparent 70%); animation: drift 14s ease-in-out infinite alternate; }
+    @keyframes drift { to { transform: translate3d(2%, -2%, 0) scale(1.05); } }
+
+    .event-bar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px 0; }
+    .event-title { font-size: 13px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .event-title span { color: var(--gold); }
-    .event-meta { font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.6); white-space: nowrap; }
-    .switcher { z-index: 20; display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 8px 12px 10px; scrollbar-width: none; }
+    .event-sub { font-size: 10px; font-weight: 700; color: rgba(255,255,255,.55); margin-top: 2px; white-space: nowrap; }
+    .countdown { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px; border-radius: 999px; }
+    .cd-label { font-size: 9px; font-weight: 900; letter-spacing: .08em; color: rgba(255,255,255,.65); text-transform: uppercase; }
+    .cd-time { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+    .cd-time.soon { color: var(--gold); }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff2d3f; box-shadow: 0 0 10px #ff2d3f; animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .35; transform: scale(.8); } }
+
+    .switcher { position: relative; z-index: 20; display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 9px 12px 10px; scrollbar-width: none; scroll-snap-type: x proximity; }
     .switcher::-webkit-scrollbar { display: none; }
-    .sect { flex: 0 0 auto; font-size: 9px; font-weight: 900; letter-spacing: .08em; color: rgba(255,255,255,0.45); writing-mode: vertical-rl; transform: rotate(180deg); padding: 2px 0; border-left: 1px solid rgba(255,255,255,0.15); padding-left: 4px; }
-    .pill { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; background: rgba(255,255,255,0.07); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.14); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; }
-    .pill.active { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.48); }
+    .sect { flex: 0 0 auto; font-size: 9px; font-weight: 900; letter-spacing: .08em; color: rgba(255,255,255,.45); writing-mode: vertical-rl; transform: rotate(180deg); border-left: 1px solid rgba(255,255,255,.15); padding-left: 4px; }
+    .pill { flex: 0 0 auto; scroll-snap-align: center; display: flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; opacity: .72; transition: opacity .25s, transform .35s var(--ease-spring); }
+    .pill.active { opacity: 1; transform: scale(1.04); border-color: rgba(255,255,255,.5); }
     .pill .five { color: var(--gold); font-size: 9px; }
     .dog-txt { color: var(--dog); }
     .fav-txt { color: var(--fav); }
-    .split { position: relative; flex: 1; display: flex; gap: 2px; overflow: hidden; }
+
+    .split { position: relative; z-index: 10; flex: 1; display: flex; gap: 2px; overflow: hidden; touch-action: pan-y; }
     .split.horizontal { flex-direction: row; }
-    .split.vertical { flex-direction: column; }
-    .pane { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 10px 10px calc(env(safe-area-inset-bottom, 12px) + 10px); }
-    .pane.dog { background: radial-gradient(circle at 50% 42%, rgba(0, 217, 255, 0.25), #0c0d12 72%); }
-    .pane.fav { background: radial-gradient(circle at 50% 42%, rgba(255, 56, 76, 0.25), #0c0d12 72%); }
-    .pane-top { z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .odds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); font-size: 12px; font-weight: 800; cursor: pointer; }
-    .pane.dog .odds-badge { border: 1px solid rgba(0, 217, 255, 0.55); }
-    .pane.fav .odds-badge { border: 1px solid rgba(255, 56, 76, 0.55); }
+    .split.vertical { flex-direction: column; touch-action: none; }
+    .pane { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 10px 10px calc(env(safe-area-inset-bottom, 10px) + 10px); }
+    .pane.dog { background: radial-gradient(circle at 50% 48%, rgba(0,217,255,.28), rgba(10,11,16,.6) 72%); }
+    .pane.fav { background: radial-gradient(circle at 50% 48%, rgba(255,56,76,.28), rgba(10,11,16,.6) 72%); }
+    .pane-top { z-index: 10; display: flex; justify-content: flex-start; align-items: center; gap: 6px; }
+    .pane.fav .pane-top { flex-direction: row-reverse; }
+    .split.vertical .pane-top { justify-content: space-between; flex-direction: row; }
+    .odds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer; }
     .tag { font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 999px; }
-    .pane.dog .tag { background: rgba(0, 217, 255, 0.22); color: var(--dog); }
-    .pane.fav .tag { background: rgba(255, 56, 76, 0.22); color: var(--fav); }
-    .yt-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px; background: rgba(255, 0, 51, 0.24); border: 1px solid rgba(255, 70, 90, 0.5); color: #fff; text-decoration: none; font-size: 11px; font-weight: 700; }
-    .portrait-wrap { position: absolute; inset: 42px 0 118px 0; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
-    .portrait-wrap img { max-height: 100%; max-width: 96%; object-fit: contain; filter: drop-shadow(0 10px 24px rgba(0,0,0,0.85)); }
-    .portrait-fallback { font-size: 72px; font-weight: 900; opacity: .14; letter-spacing: -.04em; align-self: center; }
-    .split.vertical .portrait-wrap { inset: 36px 0 88px 0; }
-    .stat-card { z-index: 10; padding: 11px 12px; border-radius: 20px; background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--border); }
-    .pane.dog .stat-card { border-top-color: rgba(0, 217, 255, 0.55); }
-    .pane.fav .stat-card { border-top-color: rgba(255, 56, 76, 0.55); }
+    .pane.dog .tag { background: rgba(0,217,255,.25); color: var(--dog); }
+    .pane.fav .tag { background: rgba(255,56,76,.25); color: var(--fav); }
+    .yt-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: 999px; color: #fff; text-decoration: none; font-size: 11px; font-weight: 800; }
+
+    /* bigger fighters: they now run behind the stat card */
+    .portrait-wrap { position: absolute; inset: 30px -8% 64px -8%; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; will-change: transform, opacity; }
+    .portrait-wrap img { height: 100%; max-width: 118%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 14px 28px rgba(0,0,0,.9)); }
+    .portrait-wrap::after { content: ""; position: absolute; left: 15%; right: 15%; bottom: 0; height: 18px; background: radial-gradient(closest-side, rgba(0,0,0,.6), transparent); }
+    .portrait-fallback { font-size: 90px; font-weight: 900; opacity: .14; letter-spacing: -.04em; align-self: center; }
+    .split.vertical .portrait-wrap { inset: 26px 0 48px 0; }
+
+    .stat-card { z-index: 10; padding: 11px 12px; border-radius: 22px; will-change: transform, opacity; }
     .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 6px; }
-    .fighter-name { font-size: 14px; font-weight: 900; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .fighter-meta { font-size: 10px; color: rgba(255,255,255,0.68); font-weight: 600; }
-    .prob { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .fighter-name { font-size: 15px; font-weight: 900; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+    .fighter-meta { font-size: 10px; color: rgba(255,255,255,.75); font-weight: 600; }
+    .prob { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
     .pane.dog .prob { color: var(--dog); }
     .pane.fav .prob { color: var(--fav); }
-    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.12); }
-    .stat-lbl { font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.52); }
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.14); }
+    .stat-lbl { font-size: 9px; font-weight: 700; color: rgba(255,255,255,.55); }
     .stat-val { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .axis-btn { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; width: 40px; height: 40px; border-radius: 50%; background: rgba(20, 23, 32, 0.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.32); color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-    .bout-label { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 25; padding: 5px 11px; border-radius: 999px; background: rgba(20,23,32,0.82); border: 1px solid rgba(255,255,255,0.2); font-size: 10px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-    .bout-label .gold { color: var(--gold); }
-    .split.vertical .bout-label { top: auto; bottom: calc(50% + 26px); }
-    .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.75); backdrop-filter: blur(10px); display: none; align-items: flex-end; justify-content: center; }
+
+    /* enter animations when switching fights */
+    @keyframes inFromRight { from { transform: translateX(28%) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes inFromLeft  { from { transform: translateX(-28%) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes cardUp      { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .anim-next .portrait-wrap { animation: inFromRight .55s var(--ease-spring) both; }
+    .anim-prev .portrait-wrap { animation: inFromLeft .55s var(--ease-spring) both; }
+    .anim-next .stat-card, .anim-prev .stat-card { animation: cardUp .45s .06s var(--ease-spring) both; }
+    .anim-next .pane.fav .portrait-wrap, .anim-prev .pane.fav .portrait-wrap { animation-delay: .05s; }
+
+    .axis-btn { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; width: 42px; height: 42px; border-radius: 50%; color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .axis-btn.press:active { transform: translate(-50%, -50%) scale(.9); }
+    .nav-btn { position: absolute; top: 50%; z-index: 30; width: 34px; height: 54px; margin-top: -27px; border-radius: 17px; color: #fff; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: .75; }
+    .nav-btn.prev { left: 6px; } .nav-btn.next { right: 6px; }
+    .nav-btn[disabled] { opacity: .2; }
+
+    .bout-label { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 25; padding: 6px 12px 7px; border-radius: 16px; text-align: center; }
+    .bl-title { font-size: 10px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+    .bl-title .gold { color: var(--gold); }
+    .dots { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
+    .dot { width: 5px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); transition: width .35s var(--ease-spring), background .25s; }
+    .dot.on { width: 14px; background: #fff; }
+    .split.vertical .bout-label { top: auto; bottom: calc(50% + 28px); }
+    .swipe-hint { position: absolute; bottom: calc(env(safe-area-inset-bottom, 10px) + 120px); left: 50%; transform: translateX(-50%); z-index: 26; padding: 7px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; transition: opacity .6s; }
+    .swipe-hint.gone { opacity: 0; pointer-events: none; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: none; align-items: flex-end; justify-content: center; }
     .modal-backdrop.open { display: flex; }
-    .modal { width: 100%; max-width: 480px; background: #151821; border-top-left-radius: 24px; border-top-right-radius: 24px; border-top: 1px solid rgba(255,255,255,0.2); padding: 20px 18px calc(env(safe-area-inset-bottom, 16px) + 20px); }
+    .modal { width: 100%; max-width: 480px; border-radius: 28px 28px 0 0; padding: 20px 18px calc(env(safe-area-inset-bottom, 16px) + 20px); animation: cardUp .4s var(--ease-spring) both; }
     .modal h3 { font-size: 16px; margin-bottom: 14px; }
     .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 11px; color: rgba(255,255,255,0.65); margin-bottom: 5px; font-weight: 700; }
-    .field input { width: 100%; padding: 11px 12px; border-radius: 12px; background: #0d0f15; border: 1px solid rgba(255,255,255,0.18); color: #fff; font-size: 15px; font-weight: 700; }
+    .field label { display: block; font-size: 11px; color: rgba(255,255,255,.7); margin-bottom: 5px; font-weight: 700; }
+    .field input { width: 100%; padding: 11px 12px; border-radius: 14px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.2); color: #fff; font-size: 16px; font-weight: 700; }
     .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
-    .btn { flex: 1; padding: 12px; border-radius: 12px; border: none; font-size: 14px; font-weight: 800; cursor: pointer; }
-    .btn.cancel { background: rgba(255,255,255,0.1); color: #fff; }
-    .btn.save { background: var(--dog); color: #051014; }
+    .btn { flex: 1; padding: 12px; border-radius: 14px; border: none; font-size: 14px; font-weight: 800; cursor: pointer; color: #fff; }
+    .btn.save { background: linear-gradient(180deg, #3fe6ff, #00b8d9); color: #031015; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 6px 18px rgba(0,217,255,.35); }
+
+    @media (prefers-reduced-motion: reduce) { .ambient, .anim-next *, .anim-prev * { animation: none !important; } }
   </style>
 </head>
 <body>
+  <div class="ambient"></div>
   <div class="app">
     <div class="event-bar">
-      <div class="event-title">UFC 335 · <span>Oliveira vs Lopes</span></div>
-      <div class="event-meta">Sat Dec 12 · T-Mobile Arena · Main 6 PM PT · Paramount+</div>
+      <div style="min-width:0">
+        <div class="event-title">UFC 335 · <span>Oliveira vs Lopes</span></div>
+        <div class="event-sub">T-Mobile Arena · Paramount+</div>
+      </div>
+      <div class="countdown lg" id="countdown"></div>
     </div>
     <div class="switcher" id="switcher"></div>
     <div class="split horizontal" id="split">
-      <div class="bout-label" id="boutLabel"></div>
+      <div class="bout-label lg" id="boutLabel"></div>
       <div class="pane dog" id="leftPane"></div>
-      <button class="axis-btn" id="axisBtn">⇄</button>
+      <button class="nav-btn prev lg press" id="prevBtn" aria-label="Previous fight">‹</button>
+      <button class="axis-btn lg press" id="axisBtn" aria-label="Rotate split">⇄</button>
+      <button class="nav-btn next lg press" id="nextBtn" aria-label="Next fight">›</button>
       <div class="pane fav" id="rightPane"></div>
+      <div class="swipe-hint lg" id="swipeHint">← Swipe between fights →</div>
     </div>
   </div>
   <div class="modal-backdrop" id="modalBackdrop">
-    <div class="modal">
+    <div class="modal lg">
       <h3 id="modalTitle">Update Odds</h3>
-      <div class="field"><label id="oddsLabel">American Moneyline</label><input type="number" id="oddsInput" step="5" inputmode="numeric" /></div>
-      <div class="modal-actions"><button class="btn cancel" id="cancelBtn">Cancel</button><button class="btn save" id="saveBtn">Apply</button></div>
+      <div class="field"><label>American Moneyline</label><input type="number" id="oddsInput" step="5" inputmode="numeric" /></div>
+      <div class="modal-actions"><button class="btn lg press" id="cancelBtn">Cancel</button><button class="btn save press" id="saveBtn">Apply</button></div>
     </div>
   </div>
   <script>
@@ -98,6 +181,14 @@
     // Photos: UFC.com event page.
     const IMG = "https://ufc.com/images/styles/athlete_detail_stance_thumbnail_full_body/s3/";
     const yt = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q + " UFC fight highlights")}`;
+
+    // Segment start times (UTC). Early 2 PM PT, Prelims 4 PM PT, Main 6 PM PT.
+    const SEGMENTS = {
+      EARLY:   { label: "Early Prelims", start: Date.UTC(2026, 11, 12, 22, 0) },
+      PRELIMS: { label: "Prelims",       start: Date.UTC(2026, 11, 13, 0, 0) },
+      MAIN:    { label: "Main Card",     start: Date.UTC(2026, 11, 13, 2, 0) }
+    };
+    const EVENT_END = Date.UTC(2026, 11, 13, 7, 0);
 
     const F = (name, record, img) => ({ name, record, img: IMG + img });
     const CARD = [
@@ -142,18 +233,21 @@
         b: F("Nilson Rojas", "9-1-0", "2026-12/ROJAS_NILSON_R_12-12.png"), oddsB: 180 }
     ];
 
+    // Preload every fighter image so swiping is instant
+    CARD.forEach(m => { new Image().src = m.a.img; new Image().src = m.b.img; });
+
     // Remember odds edits on this device
     const STORE = "ufc335-odds";
     try { const saved = JSON.parse(localStorage.getItem(STORE) || "{}"); CARD.forEach((m, i) => { if (saved[i]) { m.oddsA = saved[i][0]; m.oddsB = saved[i][1]; } }); } catch (e) {}
     const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(CARD.map(m => [m.oddsA, m.oddsB]))); } catch (e) {} };
 
     let activeIndex = 0, isVertical = false, editingSide = null;
+    const $ = (id) => document.getElementById(id);
     const fmtOdds = (o) => (o > 0 ? `+${o}` : `${o}`);
     const impliedProb = (o) => Math.round((o > 0 ? 100 / (o + 100) : Math.abs(o) / (Math.abs(o) + 100)) * 100);
     const lastName = (name) => name.split(" ").slice(-1)[0].toUpperCase();
     const initials = (name) => name.split(" ").map(s => s[0]).join("");
-    const parseRec = (r) => { const [w, l, d] = r.split("-").map(Number); return { w, l, d }; };
-    const winPct = (r) => { const { w, l, d } = parseRec(r); return Math.round(w / (w + l + d) * 100) + "%"; };
+    const winPct = (r) => { const [w, l, d] = r.split("-").map(Number); return Math.round(w / (w + l + d) * 100) + "%"; };
 
     function getCorners(m) {
       return m.oddsA >= m.oddsB
@@ -165,20 +259,22 @@
       CARD.forEach((m, idx) => {
         if (m.sect !== lastSect) { html += `<div class="sect">${m.sect}</div>`; lastSect = m.sect; }
         const { left, right } = getCorners(m);
-        html += `<button class="pill ${idx === activeIndex ? "active" : ""}" onclick="selectMatchup(${idx})">${m.rounds === 5 ? '<span class="five">5R</span>' : ""}<span class="dog-txt">${lastName(left.fighter.name)} ${fmtOdds(left.odds)}</span><span style="opacity:.45">vs</span><span class="fav-txt">${lastName(right.fighter.name)} ${fmtOdds(right.odds)}</span></button>`;
+        html += `<button class="pill lg press ${idx === activeIndex ? "active" : ""}" data-i="${idx}" onclick="go(${idx})">${m.rounds === 5 ? '<span class="five">5R</span>' : ""}<span class="dog-txt">${lastName(left.fighter.name)} ${fmtOdds(left.odds)}</span><span style="opacity:.45">vs</span><span class="fav-txt">${lastName(right.fighter.name)} ${fmtOdds(right.odds)}</span></button>`;
       });
-      document.getElementById("switcher").innerHTML = html;
+      $("switcher").innerHTML = html;
+      const active = $("switcher").querySelector(".pill.active");
+      if (active) active.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     }
     function renderPane(elId, corner, isDog, m) {
       const { fighter, odds } = corner;
-      const side = isDog ? "left" : "right";
-      document.getElementById(elId).innerHTML = `
+      const side = isDog ? "left" : "right", tint = isDog ? "tint-dog" : "tint-fav";
+      $(elId).innerHTML = `
         <div class="pane-top">
-          <div class="odds-badge" onclick="openEditor('${side}')"><span class="tag">${isDog ? "DOG" : "FAV"}</span><span>${fmtOdds(odds)}</span><span style="opacity:.6;font-size:10px">▾</span></div>
-          <a class="yt-btn" href="${yt(fighter.name)}" target="_blank" rel="noopener">▶ Fights</a>
+          <div class="odds-badge lg press ${tint}" onclick="openEditor('${side}')"><span class="tag">${isDog ? "DOG" : "FAV"}</span><span>${fmtOdds(odds)}</span><span style="opacity:.6;font-size:10px">▾</span></div>
+          <a class="yt-btn lg press" href="${yt(fighter.name)}" target="_blank" rel="noopener">▶ Fights</a>
         </div>
-        <div class="portrait-wrap"><img src="${fighter.img}" alt="${fighter.name}" onerror="this.outerHTML='<div class=&quot;portrait-fallback&quot;>${initials(fighter.name)}</div>'" /></div>
-        <div class="stat-card">
+        <div class="portrait-wrap"><img src="${fighter.img}" alt="${fighter.name}" draggable="false" onerror="this.outerHTML='<div class=&quot;portrait-fallback&quot;>${initials(fighter.name)}</div>'" /></div>
+        <div class="stat-card lg ${tint}">
           <div class="card-head">
             <div style="min-width:0"><div class="fighter-name">${fighter.name}</div><div class="fighter-meta">${fighter.record} • ${m.div}</div></div>
             <div class="prob">${impliedProb(odds)}%</div>
@@ -190,36 +286,123 @@
           </div>
         </div>`;
     }
-    function render() {
+    function render(dir) {
       renderSwitcher();
       const m = CARD[activeIndex];
       const { left, right } = getCorners(m);
       renderPane("leftPane", left, true, m);
       renderPane("rightPane", right, false, m);
-      document.getElementById("boutLabel").innerHTML = m.title
-        ? `<span class="gold">${m.title}</span> · ${m.rounds} Rds`
-        : `${m.div} · ${m.rounds} Rds`;
+      const title = m.title ? `<span class="gold">${m.title}</span> · ${m.rounds} Rds` : `${m.div} · ${m.rounds} Rds`;
+      $("boutLabel").innerHTML = `<div class="bl-title">${title}</div><div class="dots">${CARD.map((_, i) => `<span class="dot ${i === activeIndex ? "on" : ""}"></span>`).join("")}</div>`;
+      $("prevBtn").disabled = activeIndex === 0;
+      $("nextBtn").disabled = activeIndex === CARD.length - 1;
+      const split = $("split");
+      split.classList.remove("anim-next", "anim-prev");
+      if (dir) { void split.offsetWidth; split.classList.add(dir > 0 ? "anim-next" : "anim-prev"); }
+      tickCountdown();
     }
-    window.selectMatchup = (idx) => { activeIndex = idx; render(); };
-    document.getElementById("axisBtn").onclick = () => {
-      isVertical = !isVertical;
-      document.getElementById("split").className = `split ${isVertical ? "vertical" : "horizontal"}`;
-      document.getElementById("axisBtn").textContent = isVertical ? "⇅" : "⇄";
+    window.go = (idx) => {
+      if (idx < 0 || idx >= CARD.length || idx === activeIndex) { snapBack(); return; }
+      const dir = idx > activeIndex ? 1 : -1;
+      activeIndex = idx;
+      if (navigator.vibrate) navigator.vibrate(8);
+      render(dir);
+      hideHint();
     };
+    $("prevBtn").onclick = () => go(activeIndex - 1);
+    $("nextBtn").onclick = () => go(activeIndex + 1);
+    document.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(activeIndex + 1); if (e.key === "ArrowLeft") go(activeIndex - 1); });
+
+    // ---------- Swipe between fights (follows your finger) ----------
+    const split = $("split");
+    let sx = 0, sy = 0, dx = 0, dragging = false, locked = null;
+    const movers = () => split.querySelectorAll(".portrait-wrap, .stat-card");
+    function setDrag(x) {
+      const w = split.clientWidth || 1, p = Math.min(Math.abs(x) / w, 1);
+      movers().forEach(el => { el.style.transition = "none"; el.style.transform = `translateX(${x * 0.55}px) scale(${1 - p * 0.06})`; el.style.opacity = String(1 - p * 0.7); });
+    }
+    function snapBack() {
+      movers().forEach(el => { el.style.transition = "transform .45s var(--ease-spring), opacity .3s"; el.style.transform = ""; el.style.opacity = ""; });
+    }
+    split.addEventListener("touchstart", (e) => {
+      if (e.target.closest("button, a, .odds-badge")) return;
+      const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; dragging = true; locked = null;
+    }, { passive: true });
+    split.addEventListener("touchmove", (e) => {
+      if (!dragging) return;
+      const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+      if (locked === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) locked = Math.abs(mx) > Math.abs(my) ? "x" : "y";
+      if (locked !== "x") return;
+      dx = mx;
+      const atEdge = (dx > 0 && activeIndex === 0) || (dx < 0 && activeIndex === CARD.length - 1);
+      setDrag(atEdge ? dx * 0.3 : dx);
+    }, { passive: true });
+    split.addEventListener("touchend", () => {
+      if (!dragging) return; dragging = false;
+      if (locked !== "x") return;
+      const threshold = Math.min(90, split.clientWidth * 0.18);
+      if (dx <= -threshold) go(activeIndex + 1);
+      else if (dx >= threshold) go(activeIndex - 1);
+      else snapBack();
+    });
+    // swipe on the fight strip by flicking too
+    let ps = 0;
+    split.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") ps = e.clientX; });
+    split.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse" && Math.abs(e.clientX - ps) > 80) go(activeIndex + (e.clientX < ps ? 1 : -1)); });
+
+    // ---------- Specular light follows touch ----------
+    const root = document.documentElement;
+    const moveLight = (x, y) => { root.style.setProperty("--mx", (x / innerWidth * 100).toFixed(1) + "%"); root.style.setProperty("--my", (y / innerHeight * 100 - 30).toFixed(1) + "%"); };
+    addEventListener("pointermove", (e) => moveLight(e.clientX, e.clientY), { passive: true });
+    addEventListener("touchmove", (e) => moveLight(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+
+    // ---------- Swipe hint ----------
+    let hintShown = false;
+    try { hintShown = localStorage.getItem("ufc-swipe-hint") === "1"; } catch (e) {}
+    function hideHint() { $("swipeHint").classList.add("gone"); try { localStorage.setItem("ufc-swipe-hint", "1"); } catch (e) {} }
+    if (hintShown) $("swipeHint").classList.add("gone"); else setTimeout(hideHint, 5000);
+
+    // ---------- Countdown ----------
+    const pad = (n) => String(n).padStart(2, "0");
+    function fmtLeft(ms) {
+      const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+      return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(sec)}` : `${h}:${pad(m)}:${pad(sec)}`;
+    }
+    function tickCountdown() {
+      const now = Date.now(), seg = SEGMENTS[CARD[activeIndex].sect], el = $("countdown");
+      if (now >= EVENT_END) { el.innerHTML = `<span class="cd-label">UFC 335</span><span class="cd-time">FINAL</span>`; return; }
+      if (now >= seg.start) {
+        el.innerHTML = `<span class="live-dot"></span><span class="cd-label">${seg.label}</span><span class="cd-time">LIVE</span>`;
+        return;
+      }
+      const left = seg.start - now;
+      el.innerHTML = `<span class="cd-label">${seg.label} in</span><span class="cd-time ${left < 3600000 ? "soon" : ""}">${fmtLeft(left)}</span>`;
+    }
+    setInterval(tickCountdown, 1000);
+
+    // ---------- Split rotate ----------
+    $("axisBtn").onclick = () => {
+      isVertical = !isVertical;
+      split.className = `split ${isVertical ? "vertical" : "horizontal"}`;
+      $("axisBtn").textContent = isVertical ? "⇅" : "⇄";
+    };
+
+    // ---------- Odds editor ----------
     window.openEditor = (side) => {
       editingSide = side;
       const target = getCorners(CARD[activeIndex])[side];
-      document.getElementById("modalTitle").textContent = `Update odds · ${target.fighter.name}`;
-      document.getElementById("oddsInput").value = target.odds;
-      document.getElementById("modalBackdrop").classList.add("open");
+      $("modalTitle").textContent = `Update odds · ${target.fighter.name}`;
+      $("oddsInput").value = target.odds;
+      $("modalBackdrop").classList.add("open");
     };
-    document.getElementById("cancelBtn").onclick = () => document.getElementById("modalBackdrop").classList.remove("open");
-    document.getElementById("saveBtn").onclick = () => {
+    $("cancelBtn").onclick = () => $("modalBackdrop").classList.remove("open");
+    $("modalBackdrop").onclick = (e) => { if (e.target.id === "modalBackdrop") $("modalBackdrop").classList.remove("open"); };
+    $("saveBtn").onclick = () => {
       const m = CARD[activeIndex];
       const key = getCorners(m)[editingSide].key;
-      const v = parseInt(document.getElementById("oddsInput").value, 10);
+      const v = parseInt($("oddsInput").value, 10);
       if (!isNaN(v) && Math.abs(v) >= 100) { if (key === "A") m.oddsA = v; else m.oddsB = v; persist(); }
-      document.getElementById("modalBackdrop").classList.remove("open");
+      $("modalBackdrop").classList.remove("open");
       render();
     };
     render();
