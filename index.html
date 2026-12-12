@@ -63,6 +63,7 @@
     .cd-label { font-size: 9px; font-weight: 900; letter-spacing: .08em; color: rgba(255,255,255,.65); text-transform: uppercase; }
     .cd-time { font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
     .cd-time.soon { color: var(--gold); }
+    .cd-sub { font-size: 9px; font-weight: 700; color: rgba(255,255,255,.5); margin-top: 1px; white-space: nowrap; }
     .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff2d3f; box-shadow: 0 0 10px #ff2d3f; animation: pulse 1.2s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; transform: scale(.8); } }
 
@@ -99,7 +100,8 @@
 
     .stat-card { z-index: 10; padding: 11px 12px; border-radius: 22px; will-change: transform, opacity; }
     .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 6px; }
-    .fighter-name { font-size: 15px; font-weight: 900; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+    .fighter-name { font-size: 15px; line-height: 1.12; font-weight: 900; text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+    .prob { flex: 0 0 auto; }
     .fighter-meta { font-size: 10px; color: rgba(255,255,255,.75); font-weight: 600; }
     .prob { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
     .pane.dog .prob { color: var(--dog); }
@@ -144,6 +146,12 @@
     .btn { flex: 1; padding: 12px; border-radius: 14px; border: none; font-size: 14px; font-weight: 800; cursor: pointer; color: #fff; }
     .btn.save { background: linear-gradient(180deg, #3fe6ff, #00b8d9); color: #031015; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 6px 18px rgba(0,217,255,.35); }
 
+    @media (max-width: 760px) {
+      .split.horizontal .bout-label { top: 54px; }
+      .bl-title { font-size: 9px; }
+      .portrait-wrap { inset: 92px -10% 64px -10%; }
+      .fighter-name { font-size: 13px; }
+    }
     @media (prefers-reduced-motion: reduce) { .ambient, .anim-next *, .anim-prev * { animation: none !important; } }
   </style>
 </head>
@@ -188,9 +196,44 @@
       PRELIMS: { label: "Prelims",       start: Date.UTC(2026, 11, 13, 0, 0) },
       MAIN:    { label: "Main Card",     start: Date.UTC(2026, 11, 13, 2, 0) }
     };
-    const EVENT_END = Date.UTC(2026, 11, 13, 7, 0);
+    const PT = (h, m) => Date.UTC(2026, 11, 12, h + 8, m); // Dec 12, Pacific time -> UTC
+    // Estimated start of each fight (index matches CARD). Block openers are official;
+    // the rest assume ~25-min slots and lean early so you don't miss a bet cutoff.
+    const STARTS = [
+      { t: PT(20, 0) },              // Main event
+      { t: PT(19, 15) },             // Co-main
+      { t: PT(18, 50) },
+      { t: PT(18, 25) },
+      { t: PT(18, 0), exact: true }, // Main card opener
+      { t: PT(17, 15) },
+      { t: PT(16, 50) },
+      { t: PT(16, 25) },
+      { t: PT(16, 0), exact: true }, // Prelims opener
+      { t: PT(15, 15) },
+      { t: PT(14, 50) },
+      { t: PT(14, 25) },
+      { t: PT(14, 0), exact: true }  // Early prelims opener
+    ];
 
-    const F = (name, record, img) => ({ name, record, img: IMG + img });
+    // Try full-size originals first, fall back to the thumbnail that is known to work.
+    const TIERS = [
+      (p) => "https://ufc.com/images/" + p,
+      (p) => "https://dmxg5wxfqgb4u.cloudfront.net/" + p,
+      (p) => "https://ufc.com/images/styles/athlete_bio_full_body/s3/" + p,
+      (p) => IMG + p
+    ];
+    let bestTier = 0;
+    try { bestTier = Math.min(Number(localStorage.getItem("ufc-img-tier")) || 0, TIERS.length - 1); } catch (e) {}
+    window.imgFail = (el) => {
+      const t = Number(el.dataset.t) + 1;
+      if (t >= TIERS.length) { el.outerHTML = `<div class="portrait-fallback">${el.dataset.i}</div>`; return; }
+      el.dataset.t = t; el.src = TIERS[t](el.dataset.p);
+    };
+    window.imgOk = (el) => {
+      const t = Number(el.dataset.t);
+      if (t !== bestTier && t < TIERS.length - 1) { bestTier = t; try { localStorage.setItem("ufc-img-tier", t); } catch (e) {} }
+    };
+    const F = (name, record, img) => ({ name, record, path: img });
     const CARD = [
       { sect: "MAIN", div: "Lightweight", title: "BMF Title · Main Event", rounds: 5,
         a: F("Charles Oliveira", "37-11-0", "2026-12/OLIVEIRA_CHARLES_L_BELT_12-12.png"), oddsA: -154,
@@ -233,8 +276,8 @@
         b: F("Nilson Rojas", "9-1-0", "2026-12/ROJAS_NILSON_R_12-12.png"), oddsB: 180 }
     ];
 
-    // Preload every fighter image so swiping is instant
-    CARD.forEach(m => { new Image().src = m.a.img; new Image().src = m.b.img; });
+    // Preload the neighbouring fights so swiping is instant
+    function preloadAround(i) { [i - 1, i + 1].forEach(j => { const m = CARD[j]; if (m) [m.a, m.b].forEach(f => { new Image().src = TIERS[bestTier](f.path); }); }); }
 
     // Remember odds edits on this device
     const STORE = "ufc335-odds";
@@ -273,7 +316,7 @@
           <div class="odds-badge lg press ${tint}" onclick="openEditor('${side}')"><span class="tag">${isDog ? "DOG" : "FAV"}</span><span>${fmtOdds(odds)}</span><span style="opacity:.6;font-size:10px">▾</span></div>
           <a class="yt-btn lg press" href="${yt(fighter.name)}" target="_blank" rel="noopener">▶ Fights</a>
         </div>
-        <div class="portrait-wrap"><img src="${fighter.img}" alt="${fighter.name}" draggable="false" onerror="this.outerHTML='<div class=&quot;portrait-fallback&quot;>${initials(fighter.name)}</div>'" /></div>
+        <div class="portrait-wrap"><img src="${TIERS[bestTier](fighter.path)}" data-p="${fighter.path}" data-t="${bestTier}" data-i="${initials(fighter.name)}" alt="${fighter.name}" draggable="false" decoding="async" onerror="imgFail(this)" onload="imgOk(this)" /></div>
         <div class="stat-card lg ${tint}">
           <div class="card-head">
             <div style="min-width:0"><div class="fighter-name">${fighter.name}</div><div class="fighter-meta">${fighter.record} • ${m.div}</div></div>
@@ -300,6 +343,7 @@
       split.classList.remove("anim-next", "anim-prev");
       if (dir) { void split.offsetWidth; split.classList.add(dir > 0 ? "anim-next" : "anim-prev"); }
       tickCountdown();
+      preloadAround(activeIndex);
     }
     window.go = (idx) => {
       if (idx < 0 || idx >= CARD.length || idx === activeIndex) { snapBack(); return; }
@@ -368,15 +412,21 @@
       const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
       return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(sec)}` : `${h}:${pad(m)}:${pad(sec)}`;
     }
+    const clock = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" });
     function tickCountdown() {
-      const now = Date.now(), seg = SEGMENTS[CARD[activeIndex].sect], el = $("countdown");
-      if (now >= EVENT_END) { el.innerHTML = `<span class="cd-label">UFC 335</span><span class="cd-time">FINAL</span>`; return; }
-      if (now >= seg.start) {
-        el.innerHTML = `<span class="live-dot"></span><span class="cd-label">${seg.label}</span><span class="cd-time">LIVE</span>`;
+      const now = Date.now(), i = activeIndex, st = STARTS[i], el = $("countdown");
+      const end = i > 0 ? STARTS[i - 1].t : st.t + 45 * 60000;
+      const when = `${st.exact ? "" : "Est. "}${clock(st.t)} PT`;
+      if (now >= end) {
+        el.innerHTML = `<div><div class="cd-label">This fight</div><div class="cd-sub">${when}</div></div><span class="cd-time" style="opacity:.6">LIKELY OVER</span>`;
         return;
       }
-      const left = seg.start - now;
-      el.innerHTML = `<span class="cd-label">${seg.label} in</span><span class="cd-time ${left < 3600000 ? "soon" : ""}">${fmtLeft(left)}</span>`;
+      if (now >= st.t) {
+        el.innerHTML = `<span class="live-dot"></span><div><div class="cd-label">${st.exact ? "Starting now" : "Should be on now"}</div><div class="cd-sub">${when}</div></div><span class="cd-time">LIVE</span>`;
+        return;
+      }
+      const left = st.t - now;
+      el.innerHTML = `<div><div class="cd-label">Fight starts in</div><div class="cd-sub">${when}</div></div><span class="cd-time ${left < 3600000 ? "soon" : ""}">${st.exact ? "" : "~"}${fmtLeft(left)}</span>`;
     }
     setInterval(tickCountdown, 1000);
 
