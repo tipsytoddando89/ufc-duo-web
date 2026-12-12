@@ -146,7 +146,35 @@
     .btn { flex: 1; padding: 12px; border-radius: 14px; border: none; font-size: 14px; font-weight: 800; cursor: pointer; color: #fff; }
     .btn.save { background: linear-gradient(180deg, #3fe6ff, #00b8d9); color: #031015; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 6px 18px rgba(0,217,255,.35); }
 
+    /* ---------- Bets ---------- */
+    .bet-btn { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; color: #fff; cursor: pointer; font-size: 12px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .bet-btn .amt { color: var(--gold); }
+    .bet-btn .arrow { opacity: .5; }
+    .right-stack { display: flex; gap: 8px; align-items: center; flex: 0 0 auto; }
+    .lg.tint-gold { background: linear-gradient(135deg, rgba(245,196,81,.3), rgba(245,196,81,.06) 40%, rgba(255,255,255,.02) 62%, rgba(245,196,81,.16)); border-color: rgba(245,196,81,.45); }
+    .pill .bet-chip { width: 16px; height: 16px; border-radius: 50%; background: var(--gold); color: #1a1200; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 10px rgba(245,196,81,.6); }
+    .pick-ribbon { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 7px; padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--gold); }
+    .pick-ribbon .st { color: #fff; opacity: .8; }
+    .pane.picked .portrait-wrap img { filter: drop-shadow(0 0 22px rgba(245,196,81,.55)) drop-shadow(0 14px 28px rgba(0,0,0,.9)); }
+    .pane.faded .portrait-wrap { opacity: .55; }
+    .st-won { color: #3ee07f !important; } .st-lost { color: #ff5a66 !important; } .st-live { color: #ff5a66 !important; }
+    .sheet h3 { display: flex; justify-content: space-between; align-items: baseline; }
+    .sheet h3 small { font-size: 11px; color: rgba(255,255,255,.55); font-weight: 700; }
+    .ticket-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .tk { padding: 10px; border-radius: 16px; text-align: center; }
+    .tk .l { font-size: 9px; font-weight: 800; letter-spacing: .06em; color: rgba(255,255,255,.6); }
+    .tk .v { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .leg { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; margin-bottom: 8px; cursor: pointer; }
+    .leg .o { flex: 0 0 auto; min-width: 54px; text-align: center; padding: 5px 8px; border-radius: 10px; background: rgba(0,0,0,.3); font-weight: 900; font-variant-numeric: tabular-nums; }
+    .leg .who { flex: 1; min-width: 0; }
+    .leg .pk { font-size: 14px; font-weight: 900; color: var(--gold); }
+    .leg .vs { font-size: 11px; color: rgba(255,255,255,.6); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .leg .ls { flex: 0 0 auto; font-size: 11px; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+    .ticket-note { font-size: 10px; color: rgba(255,255,255,.45); text-align: center; margin-top: 6px; }
+
     @media (max-width: 760px) {
+      .event-sub { display: none; }
+      .bet-btn .arrow, .bet-btn .stake { display: none; }
       .split.horizontal .bout-label { top: 54px; }
       .bl-title { font-size: 9px; }
       .portrait-wrap { inset: 92px -10% 64px -10%; }
@@ -163,7 +191,10 @@
         <div class="event-title">UFC 335 · <span>Oliveira vs Lopes</span></div>
         <div class="event-sub">T-Mobile Arena · Paramount+</div>
       </div>
-      <div class="countdown lg" id="countdown"></div>
+      <div class="right-stack">
+        <button class="bet-btn lg press tint-gold" id="betBtn" onclick="openTicket()"></button>
+        <div class="countdown lg" id="countdown"></div>
+      </div>
     </div>
     <div class="switcher" id="switcher"></div>
     <div class="split horizontal" id="split">
@@ -175,6 +206,9 @@
       <div class="pane fav" id="rightPane"></div>
       <div class="swipe-hint lg" id="swipeHint">← Swipe between fights →</div>
     </div>
+  </div>
+  <div class="modal-backdrop" id="ticketBackdrop">
+    <div class="modal sheet lg" id="ticket"></div>
   </div>
   <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal lg">
@@ -276,6 +310,59 @@
         b: F("Nilson Rojas", "9-1-0", "2026-12/ROJAS_NILSON_R_12-12.png"), oddsB: 180 }
     ];
 
+    // ---------- Todd's bets ----------
+    // status: "pending" | "won" | "lost"  (update after each fight)
+    const BETTOR = "Todd";
+    const TICKET = {
+      label: "3-Leg Parlay", odds: 482, stake: 20.00, payout: 116.47,
+      legs: [
+        { fight: 12, pick: "Nilson Rojas",      odds: 175,  status: "pending" },
+        { fight: 11, pick: "Shanelle Dyer",     odds: -300, status: "pending" },
+        { fight: 10, pick: "Malcolm Wellmaker", odds: -170, status: "pending" }
+      ]
+    };
+    const legFor = (i) => TICKET.legs.find(l => l.fight === i);
+    const money = (n) => "$" + n.toFixed(2);
+    function legState(l) {
+      if (l.status === "won") return { cls: "st-won", txt: "WON ✓" };
+      if (l.status === "lost") return { cls: "st-lost", txt: "LOST ✕" };
+      const st = STARTS[l.fight], now = Date.now();
+      if (now >= st.t) return { cls: "st-live", txt: "● LIVE" };
+      return { cls: "", txt: `${st.exact ? "" : "~"}${clock(st.t)}` };
+    }
+    function ticketState() {
+      if (TICKET.legs.some(l => l.status === "lost")) return { cls: "st-lost", txt: "Busted" };
+      if (TICKET.legs.every(l => l.status === "won")) return { cls: "st-won", txt: "Winner!" };
+      const won = TICKET.legs.filter(l => l.status === "won").length;
+      return { cls: "", txt: `${won}/${TICKET.legs.length} legs hit` };
+    }
+    function renderBetBtn() {
+      const ts = ticketState();
+      $("betBtn").innerHTML = `<span>🎟</span><span class="stake">${money(TICKET.stake)}</span><span class="arrow">→</span><span class="amt ${ts.cls}">${money(TICKET.payout)}</span>`;
+    }
+    window.openTicket = () => {
+      const ts = ticketState();
+      const legs = TICKET.legs.map(l => {
+        const m = CARD[l.fight], other = [m.a, m.b].find(f => f.name !== l.pick), s = legState(l);
+        return `<div class="leg lg press" onclick="closeTicket(); go(${l.fight})">
+          <div class="o">${fmtOdds(l.odds)}</div>
+          <div class="who"><div class="pk">${l.pick}</div><div class="vs">vs ${other.name} · ${m.div}</div></div>
+          <div class="ls ${s.cls}">${s.txt}</div></div>`;
+      }).join("");
+      $("ticket").innerHTML = `
+        <h3><span>${BETTOR}'s ${TICKET.label}</span><small class="${ts.cls}">${ts.txt}</small></h3>
+        <div class="ticket-top">
+          <div class="tk lg tint-gold"><div class="l">ODDS</div><div class="v" style="color:var(--gold)">${fmtOdds(TICKET.odds)}</div></div>
+          <div class="tk lg"><div class="l">WAGER</div><div class="v">${money(TICKET.stake)}</div></div>
+          <div class="tk lg tint-gold"><div class="l">TO RETURN</div><div class="v" style="color:var(--gold)">${money(TICKET.payout)}</div></div>
+        </div>
+        ${legs}
+        <div class="ticket-note">Tap a leg to jump to the fight · times are Pacific, ~ = estimated</div>`;
+      $("ticketBackdrop").classList.add("open");
+    };
+    window.closeTicket = () => $("ticketBackdrop").classList.remove("open");
+    document.getElementById("ticketBackdrop").onclick = (e) => { if (e.target.id === "ticketBackdrop") closeTicket(); };
+
     // Preload the neighbouring fights so swiping is instant
     function preloadAround(i) { [i - 1, i + 1].forEach(j => { const m = CARD[j]; if (m) [m.a, m.b].forEach(f => { new Image().src = TIERS[bestTier](f.path); }); }); }
 
@@ -302,7 +389,7 @@
       CARD.forEach((m, idx) => {
         if (m.sect !== lastSect) { html += `<div class="sect">${m.sect}</div>`; lastSect = m.sect; }
         const { left, right } = getCorners(m);
-        html += `<button class="pill lg press ${idx === activeIndex ? "active" : ""}" data-i="${idx}" onclick="go(${idx})">${m.rounds === 5 ? '<span class="five">5R</span>' : ""}<span class="dog-txt">${lastName(left.fighter.name)} ${fmtOdds(left.odds)}</span><span style="opacity:.45">vs</span><span class="fav-txt">${lastName(right.fighter.name)} ${fmtOdds(right.odds)}</span></button>`;
+        html += `<button class="pill lg press ${idx === activeIndex ? "active" : ""}" data-i="${idx}" onclick="go(${idx})">${legFor(idx) ? '<span class="bet-chip">$</span>' : ""}${m.rounds === 5 ? '<span class="five">5R</span>' : ""}<span class="dog-txt">${lastName(left.fighter.name)} ${fmtOdds(left.odds)}</span><span style="opacity:.45">vs</span><span class="fav-txt">${lastName(right.fighter.name)} ${fmtOdds(right.odds)}</span></button>`;
       });
       $("switcher").innerHTML = html;
       const active = $("switcher").querySelector(".pill.active");
@@ -311,12 +398,19 @@
     function renderPane(elId, corner, isDog, m) {
       const { fighter, odds } = corner;
       const side = isDog ? "left" : "right", tint = isDog ? "tint-dog" : "tint-fav";
-      $(elId).innerHTML = `
+      const leg = legFor(activeIndex), mine = leg && leg.pick === fighter.name;
+      const pane = $(elId);
+      pane.classList.toggle("picked", !!mine);
+      pane.classList.toggle("faded", !!leg && !mine);
+      const ls = mine ? legState(leg) : null;
+      const ribbon = mine ? `<div class="pick-ribbon lg tint-gold">★ ${BETTOR}'s pick · ${fmtOdds(leg.odds)} ${leg.status === "pending" ? "" : `<span class="st ${ls.cls}">${ls.txt}</span>`}</div>` : "";
+      pane.innerHTML = `
         <div class="pane-top">
           <div class="odds-badge lg press ${tint}" onclick="openEditor('${side}')"><span class="tag">${isDog ? "DOG" : "FAV"}</span><span>${fmtOdds(odds)}</span><span style="opacity:.6;font-size:10px">▾</span></div>
           <a class="yt-btn lg press" href="${yt(fighter.name)}" target="_blank" rel="noopener">▶ Fights</a>
         </div>
         <div class="portrait-wrap"><img src="${TIERS[bestTier](fighter.path)}" data-p="${fighter.path}" data-t="${bestTier}" data-i="${initials(fighter.name)}" alt="${fighter.name}" draggable="false" decoding="async" onerror="imgFail(this)" onload="imgOk(this)" /></div>
+        <div style="z-index:10">${ribbon}
         <div class="stat-card lg ${tint}">
           <div class="card-head">
             <div style="min-width:0"><div class="fighter-name">${fighter.name}</div><div class="fighter-meta">${fighter.record} • ${m.div}</div></div>
@@ -327,7 +421,7 @@
             <div><div class="stat-lbl">ROUNDS</div><div class="stat-val">${m.rounds}</div></div>
             <div><div class="stat-lbl">LINE</div><div class="stat-val">${fmtOdds(odds)}</div></div>
           </div>
-        </div>`;
+        </div></div>`;
     }
     function render(dir) {
       renderSwitcher();
@@ -343,6 +437,7 @@
       split.classList.remove("anim-next", "anim-prev");
       if (dir) { void split.offsetWidth; split.classList.add(dir > 0 ? "anim-next" : "anim-prev"); }
       tickCountdown();
+      renderBetBtn();
       preloadAround(activeIndex);
     }
     window.go = (idx) => {
