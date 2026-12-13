@@ -774,7 +774,7 @@
           line = `<div class="live-line"><span class="grn">${w ? "FINAL" : "NO CONTEST"}</span> ${w ? lastName(w.name) + " · " : ""}${w ? `${f.method || ""}${f.method && f.method !== "Decision" ? ` R${f.round} ${f.clock}` : ""}` : `R${f.round} ${f.clock}`}${btn}</div>`;
         } else if (fightLive(f)) {
           line = `<div class="live-line"><span class="live-dot"></span><span class="red">LIVE</span> R${f.round} ${clk(f)}${btn}</div>`;
-        } else if (f.status === "STATUS_PRE_FIGHT") {
+        } else if (/PRE_FIGHT|WALKING/.test(f.status || "")) {
           line = `<div class="live-line"><span class="red">UP NEXT · WALKOUTS</span></div>`;
         }
       }
@@ -875,7 +875,7 @@
         el.innerHTML = `<span class="live-dot"></span><div><div class="cd-label">Round ${lf.round}</div><div class="cd-sub">of ${lf.rounds}</div></div><span class="cd-time">${clk(lf) || "LIVE"}</span>`;
         return;
       }
-      if (lf && lf.status === "STATUS_PRE_FIGHT") {
+      if (lf && /PRE_FIGHT|WALKING/.test(lf.status || "")) {
         el.innerHTML = `<span class="live-dot"></span><div><div class="cd-label">Up next</div><div class="cd-sub">Walkouts</div></div><span class="cd-time" style="color:var(--gold)">NOW</span>`;
         return;
       }
