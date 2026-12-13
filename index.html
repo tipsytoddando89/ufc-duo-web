@@ -219,7 +219,7 @@
 
     /* ---------- Fouls ---------- */
     /* eggplant bruise: deep purple that throbs */
-    @keyframes throb { 0%,100% { opacity: var(--o); filter: grayscale(1) brightness(.42) sepia(1) saturate(6) hue-rotate(262deg) contrast(1.45); } 50% { opacity: 1; filter: grayscale(1) brightness(.55) sepia(1) saturate(8) hue-rotate(266deg) contrast(1.55); } }
+    @keyframes throb { 0%,100% { opacity: var(--o); filter: grayscale(1) brightness(.5) sepia(1) saturate(10) hue-rotate(-35deg) contrast(1.5); } 50% { opacity: 1; filter: grayscale(1) brightness(.72) sepia(1) saturate(14) hue-rotate(-38deg) contrast(1.6); } }
     .fig .hit.foul.on { animation: throb 1.1s ease-in-out infinite; }
     .groin-hit { position: absolute; left: 50%; top: 52%; width: 58%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 3;
       filter: drop-shadow(0 0 8px rgba(255,30,50,.9)) drop-shadow(0 0 18px rgba(255,0,30,.6)); animation: groinflash 1s ease-in-out infinite; }
@@ -227,7 +227,7 @@
     @keyframes groinflash { 0%,100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 50% { opacity: .55; transform: translate(-50%, -50%) scale(.88); } }
     @keyframes burst { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
     .groin-glow { position: absolute; left: 30%; right: 30%; top: 46%; height: 12%; border-radius: 50%; pointer-events: none;
-      background: radial-gradient(closest-side, rgba(95,25,120,.85), rgba(55,12,75,.45) 55%, transparent); filter: blur(7px); animation: pulseglow 1.1s ease-in-out infinite; mix-blend-mode: screen; }
+      background: radial-gradient(closest-side, rgba(230,10,30,.85), rgba(140,0,15,.45) 55%, transparent); filter: blur(7px); animation: pulseglow 1.1s ease-in-out infinite; mix-blend-mode: screen; }
     @keyframes pulseglow { 50% { transform: scale(1.25); opacity: .6; } }
     .eyepatch { position: absolute; top: 3.2%; left: 28%; width: 44%; height: 7%; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.8)); }
     .zones.tight { gap: 2.5vh; }
@@ -751,7 +751,8 @@
       const zonesHtml = absorbed ? zones : (foulChips ? `<div class="zones"><div class="zone-title">FOULS TAKEN</div>${foulChips}</div>` : "");
       let dmg = absorbed ? hitLayers(absorbed) : "";
       if (fl && fl.groin.length) {
-        dmg += GROIN_HIT;
+        const gm = "linear-gradient(to bottom, transparent 44%, #000 48%, #000 56%, transparent 60%)";
+        dmg += `<img class="hit foul" alt="" style="--o:.95;-webkit-mask-image:${gm};mask-image:${gm}" /><div class="groin-glow"></div>`;
       }
       if (fl && fl.eye.length) dmg += EYEPATCH;
       pane.innerHTML = `
