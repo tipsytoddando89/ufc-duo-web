@@ -3,6 +3,7 @@
 const EVENT = "600061401";
 const DATE = "20261212";
 const SB = `https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard?dates=${DATE}`;
+const PLAYS = (c) => `https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc/events/${EVENT}/competitions/${c}/plays?limit=300`;
 const STATS = (c, a) => `https://sports.core.api.espn.com/v2/sports/mma/leagues/ufc/events/${EVENT}/competitions/${c}/competitors/${a}/statistics`;
 
 const get = async (u) => {
@@ -21,6 +22,23 @@ function method(details = []) {
   if (/sub/i.test(t)) return "Submission";
   if (/dec/i.test(t)) return "Decision";
   return t;
+}
+
+// Fouls come through as referee pauses, e.g. "Pause Reason Low Blow", "Pause Reason Eye Poke".
+const FOUL = /low blow|groin|eye|poke|illegal|head ?butt|knee to|fence|foul|point deduct|back of (the )?head|kick to/i;
+function pickFouls(json) {
+  const out = [];
+  for (const it of json?.items || []) {
+    const t = it?.type?.text || "";
+    let label = null;
+    const m = t.match(/^Pause Reason\s+(.+)$/i);
+    if (m && FOUL.test(m[1])) label = m[1].trim();
+    else if (/point deduct/i.test(t)) label = "Point Deduction";
+    if (!label) continue;
+    const kind = /low blow|groin/i.test(label) ? "groin" : /eye|poke/i.test(label) ? "eye" : "other";
+    out.push({ kind, label, round: it.period?.number || 0, clock: it.clock?.displayValue || "", at: it.wallclock || null });
+  }
+  return out;
 }
 
 function pickStats(json) {
@@ -61,8 +79,15 @@ export default async function handler(req, res) {
           stats
         };
       }));
+      let fouls = [];
+      if (started) { try { fouls = pickFouls(await get(PLAYS(c.id))); } catch (e) { fouls = []; } }
+      const noWinner = ty.completed && !(c.competitors || []).some((k) => k.winner);
+      const lastFoul = fouls[fouls.length - 1];
       return {
         id: c.id,
+        fouls,
+        noContest: !!(noWinner && !(c.competitors || []).some((k) => (k.linescores?.[0]?.linescores || []).length)),
+        endedByFoul: !!(noWinner && lastFoul && lastFoul.round === (st.period || 0)),
         state: ty.state,                 // pre | in | post
         status: ty.name,                 // STATUS_SCHEDULED, STATUS_PRE_FIGHT, STATUS_IN_PROGRESS, STATUS_FINAL ...
         detail: ty.shortDetail || ty.detail || "",
@@ -70,7 +95,7 @@ export default async function handler(req, res) {
         round: st.period || 0,
         clock: st.displayClock || "",
         rounds: c.format?.regulation?.periods || 3,
-        method: ty.completed ? method(c.details) : null,
+        method: ty.completed ? (method(c.details) || (noWinner ? "No Contest" : null)) : null,
         fighters
       };
     }));

@@ -183,8 +183,8 @@
     .dmg.on { opacity: .9; }
     .fig .hit { position: absolute; inset: 0; height: 100%; width: auto; pointer-events: none; opacity: 0; transition: opacity .9s; }
     .fig .hit.on { opacity: var(--o, 0); }
-    .zone-title { font-size: 8px; font-weight: 900; letter-spacing: .1em; color: rgba(255,255,255,.6); padding: 0 4px; margin-bottom: -10vh; }
-    .zones { position: absolute; top: 20%; z-index: 12; display: flex; flex-direction: column; gap: 11vh; pointer-events: none; }
+    .zone-title { font-size: 8px; font-weight: 900; letter-spacing: .1em; color: rgba(255,255,255,.6); padding: 0 4px; margin-bottom: -4px; }
+    .zones { position: absolute; top: 25%; z-index: 12; display: flex; flex-direction: column; gap: 4.5vh; pointer-events: none; }
     .pane.dog .zones { left: 46px; } .pane.fav .zones { right: 46px; align-items: flex-end; }
     .zone { padding: 4px 8px; border-radius: 12px; font-size: 10px; font-weight: 900; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .zone b { font-size: 13px; margin-left: 4px; }
@@ -216,6 +216,21 @@
     .shead .mid { font-size: 10px; font-weight: 800; color: rgba(255,255,255,.6); text-align: center; }
     .sheet-scroll { max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     .feed-note { font-size: 10px; color: rgba(255,255,255,.4); text-align: center; margin-top: 8px; }
+
+    /* ---------- Fouls ---------- */
+    @keyframes throb { 0%,100% { opacity: var(--o); filter: brightness(.75) grayscale(1) sepia(1) saturate(16) hue-rotate(-38deg) contrast(1.3); } 50% { opacity: 1; filter: brightness(1) grayscale(1) sepia(1) saturate(22) hue-rotate(-42deg) contrast(1.5); } }
+    .fig .hit.foul.on { animation: throb 1.1s ease-in-out infinite; }
+    .groin-glow { position: absolute; left: 30%; right: 30%; top: 46%; height: 12%; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(closest-side, rgba(255,20,40,.85), rgba(255,20,40,.35) 55%, transparent); filter: blur(6px); animation: pulseglow 1.1s ease-in-out infinite; mix-blend-mode: screen; }
+    @keyframes pulseglow { 50% { transform: scale(1.25); opacity: .6; } }
+    .eyepatch { position: absolute; top: 3.2%; left: 28%; width: 44%; height: 7%; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.8)); }
+    .zones.tight { gap: 2.5vh; }
+    .zone.foulz { color: #ff5a66; border-color: rgba(255,90,102,.6) !important; animation: pulse 1.4s ease-in-out infinite; }
+    .foul-bar { margin-top: 5px; font-size: 10px; font-weight: 900; letter-spacing: .04em; color: #ff5a66; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+    .foul-bar button { padding: 3px 8px; border-radius: 999px; font-size: 9px; font-weight: 900; color: #fff; cursor: pointer; }
+    .stamp.nc { color: var(--gold); border-color: rgba(245,196,81,.6) !important; }
+    .st-void { color: var(--gold) !important; }
+    .strike { text-decoration: line-through; opacity: .5; margin-right: 6px; font-size: .8em; }
 
     /* ---------- Fighter profile ---------- */
     .stat-card { cursor: pointer; }
@@ -440,6 +455,31 @@
       return `linear-gradient(to bottom, ${h} 0%, ${h} 13%, ${b} 21%, ${b} 46%, ${l} 55%, ${l} 100%)`;
     }
 
+    // ---------- Fouls ----------
+    // ESPN logs fouls as referee pauses but not who got hit, so the victim is set here
+    // (shared with everyone) or by tapping in the app (this device only).
+    const FOUL_VICTIMS = {
+      "chase hooper|chris padilla": "Chris Padilla"   // Hooper's kicks went low, fight ruled NC (R2 1:28)
+    };
+    const fightKey = (m) => [norm(m.a.name), norm(m.b.name)].sort().join("|");
+    function foulVictim(m) {
+      const k = fightKey(m);
+      try { const v = localStorage.getItem("ufc-victim:" + k); if (v) return v; } catch (e) {}
+      return FOUL_VICTIMS[k] || null;
+    }
+    window.setVictim = (side) => {
+      const m = CARD[activeIndex], name = getCorners(m)[side].fighter.name;
+      try { localStorage.setItem("ufc-victim:" + fightKey(m), name); } catch (e) {}
+      render();
+    };
+    function foulsOn(m, name) {
+      const f = liveFor(m); if (!f || !f.fouls || !f.fouls.length) return null;
+      const v = foulVictim(m); if (!v || norm(v) !== norm(name)) return null;
+      return { groin: f.fouls.filter(x => x.kind === "groin"), eye: f.fouls.filter(x => x.kind === "eye"), other: f.fouls.filter(x => x.kind === "other") };
+    }
+    const EYEPATCH = `<svg class="eyepatch" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 14 L100 6" stroke="#111" stroke-width="3"/><path d="M0 22 L100 30" stroke="#111" stroke-width="2.5" opacity=".7"/><ellipse cx="38" cy="18" rx="15" ry="13" fill="#0b0b0b" stroke="#333" stroke-width="1.5"/><ellipse cx="34" cy="13" rx="6" ry="3" fill="#fff" opacity=".12"/></svg>`;
+    const dec = (o) => o > 0 ? 1 + o / 100 : 1 + 100 / Math.abs(o);
+
     // ---------- Todd's bets ----------
     // status: "pending" | "won" | "lost"  (update after each fight)
     const BETTOR = "Todd";
@@ -461,29 +501,38 @@
     const money = (n) => "$" + n.toFixed(2);
     function liveLegStatus(l) {
       const lf = liveFighter(CARD[l.fight], l.pick);
-      if (lf.f && lf.f.final && lf.me) return lf.me.winner ? "won" : (lf.opp && lf.opp.winner ? "lost" : "pending");
+      if (lf.f && lf.f.final && lf.me) return lf.me.winner ? "won" : (lf.opp && lf.opp.winner ? "lost" : "void");
       return l.status;
     }
     function legState(l) {
       l = { ...l, status: liveLegStatus(l) };
       if (l.status === "won") return { cls: "st-won", txt: "WON ✓" };
+      if (l.status === "void") return { cls: "st-void", txt: "VOID · NC" };
       if (l.status === "lost") return { cls: "st-lost", txt: "LOST ✕" };
       const st = STARTS[l.fight], now = Date.now();
       if (now >= st.t) return { cls: "st-live", txt: "● LIVE" };
       return { cls: "", txt: `${st.exact ? "" : "~"}${clock(st.t)}` };
     }
     function ticketState(TICKET) {
-      const sts = TICKET.legs.map(liveLegStatus);
+      const sts = TICKET.legs.map(liveLegStatus).filter(x => x !== "void");
+      if (!sts.length) return { cls: "st-void", txt: "Refund" };
       if (sts.every(x => x === "won")) return { cls: "st-won", txt: "Winner!" };
       if (sts.some(x => x === "lost")) return { cls: "st-lost", txt: `Busted · ${sts.filter(x => x === "lost").length}/${sts.length} lost` };
       const won = sts.filter(x => x === "won").length;
       return { cls: "", txt: `${won}/${TICKET.legs.length} legs hit` };
     }
+    // A no-contest leg drops out; the parlay pays on the remaining legs (most books)
+    function effPayout(t) {
+      const live = t.legs.filter(l => liveLegStatus(l) !== "void");
+      if (live.length === t.legs.length) return { amt: t.payout, voided: false };
+      return { amt: Math.round(t.stake * live.reduce((a, l) => a * dec(l.odds), 1) * 100) / 100, voided: true };
+    }
     function renderBetBtn() {
       const alive = TICKETS.filter(t => ticketState(t).cls !== "st-lost");
       const show = alive[0] || TICKETS[0], ts = ticketState(show);
       const count = TICKETS.length > 1 ? `<span class="tcount">${alive.length}/${TICKETS.length}</span>` : "";
-      $("betBtn").innerHTML = `<span>🎟</span>${count}<span class="stake">${money(show.stake)}</span><span class="arrow">→</span><span class="amt ${ts.cls}">${money(show.payout)}</span>`;
+      const ep = effPayout(show);
+      $("betBtn").innerHTML = `<span>🎟</span>${count}<span class="stake">${money(show.stake)}</span><span class="arrow">→</span><span class="amt ${ts.cls}">${money(ep.amt)}</span>`;
     }
     window.openTicket = () => {
       const html = TICKETS.map(TICKET => {
@@ -500,8 +549,8 @@
           <div class="ticket-top">
             <div class="tk lg tint-gold"><div class="l">ODDS</div><div class="v" style="color:var(--gold)">${fmtOdds(TICKET.odds)}</div></div>
             <div class="tk lg"><div class="l">WAGER</div><div class="v">${money(TICKET.stake)}</div></div>
-            <div class="tk lg tint-gold"><div class="l">TO RETURN</div><div class="v" style="color:var(--gold)">${money(TICKET.payout)}</div></div>
-          </div>${legs}</div>`;
+            <div class="tk lg tint-gold"><div class="l">TO RETURN</div><div class="v" style="color:var(--gold)">${effPayout(TICKET).voided ? `<span class="strike">${money(TICKET.payout)}</span>` : ""}${money(effPayout(TICKET).amt)}</div></div>
+          </div>${legs}${effPayout(TICKET).voided ? `<div class="ticket-note">A leg ended in a no contest. Most books void that leg and pay the rest of the parlay — check your sportsbook.</div>` : ""}</div>`;
       }).join("");
       const staked = TICKETS.reduce((a, t) => a + t.stake, 0);
       $("ticket").innerHTML = `<div class="sheet-scroll">${html}</div>
@@ -641,7 +690,8 @@
     function pillName(m, c, cls) {
       const lf = liveFighter(m, c.fighter.name), fin = lf.f && lf.f.final;
       const w = fin && lf.me && lf.me.winner, l = fin && lf.opp && lf.opp.winner;
-      return `<span class="${cls} ${l ? "l" : ""}">${w ? '<span class="w">✓</span> ' : ""}${lastName(c.fighter.name)} ${fmtOdds(c.odds)}</span>`;
+      const nc = fin && lf.me && lf.opp && !lf.me.winner && !lf.opp.winner;
+      return `<span class="${cls} ${l ? "l" : ""}" ${nc ? 'style="opacity:.55"' : ""}>${w ? '<span class="w">✓</span> ' : ""}${nc ? '<span style="color:var(--gold)">NC</span> ' : ""}${lastName(c.fighter.name)} ${fmtOdds(c.odds)}</span>`;
     }
     function renderSwitcher() {
       let html = "", lastSect = null;
@@ -667,20 +717,32 @@
       // live result + damage
       const lf = liveFighter(m, fighter.name), f = lf.f;
       const won = f && f.final && lf.me && lf.me.winner, lost = f && f.final && lf.opp && lf.opp.winner;
+      const nc = f && f.final && !won && !lost;
+      const fl = foulsOn(m, fighter.name);
       pane.classList.toggle("won", !!won); pane.classList.toggle("lost", !!lost);
       const resTxt = f && f.final ? `${f.method || "Final"}${f.method === "Decision" ? "" : ` · R${f.round} ${f.clock}`}` : "";
-      const stamp = won ? `<div class="stamp lg win">WIN<small>${resTxt}</small></div>` : lost ? `<div class="stamp lg loss">LOSS<small>${resTxt}</small></div>` : "";
+      const ncWhy = f && f.endedByFoul && f.fouls.length ? f.fouls[f.fouls.length - 1].label : "No contest";
+      const stamp = won ? `<div class="stamp lg win">WIN<small>${resTxt}</small></div>` : lost ? `<div class="stamp lg loss">LOSS<small>${resTxt}</small></div>`
+        : nc ? `<div class="stamp lg nc">NO CONTEST<small>${ncWhy} · R${f.round} ${f.clock}</small></div>` : "";
       const absorbed = lf.opp && lf.opp.stats;
       const record = (lf.me && lf.me.record) || fighter.record;
-      const zones = absorbed ? `<div class="zones"><div class="zone-title">STRIKES TAKEN</div>${[["HEAD", absorbed.head.l + ""], ["BODY", absorbed.body.l + ""], ["LEGS", absorbed.legs.l + ""]].map(([z, n]) =>
+      const foulChips = fl ? [["LOW BLOW", fl.groin.length], ["EYE POKE", fl.eye.length], ...fl.other.map(o => [o.label.toUpperCase(), 1])]
+        .filter(([, n]) => n).map(([t, n]) => `<div class="zone lg foulz">⚠ ${t}<b>×${n}</b></div>`).join("") : "";
+      const zones = absorbed ? `<div class="zones ${foulChips ? "tight" : ""}"><div class="zone-title">STRIKES TAKEN</div>${foulChips}${[["HEAD", absorbed.head.l + ""], ["BODY", absorbed.body.l + ""], ["LEGS", absorbed.legs.l + ""]].map(([z, n]) =>
         `<div class="zone lg"><span class="heat" style="background:${heatColor(+n || 0.0001).replace(/,[\d.]+\)$/, ",1)")}"></span>${z}<b>${n}</b></div>`).join("")}</div>` : "";
-      const dmg = absorbed ? hitLayers(absorbed) : "";
+      const zonesHtml = absorbed ? zones : (foulChips ? `<div class="zones"><div class="zone-title">FOULS TAKEN</div>${foulChips}</div>` : "");
+      let dmg = absorbed ? hitLayers(absorbed) : "";
+      if (fl && fl.groin.length) {
+        const gm = "linear-gradient(to bottom, transparent 44%, #000 48%, #000 56%, transparent 60%)";
+        dmg += `<img class="hit foul" alt="" style="--o:.95;-webkit-mask-image:${gm};mask-image:${gm}" /><div class="groin-glow"></div>`;
+      }
+      if (fl && fl.eye.length) dmg += EYEPATCH;
       pane.innerHTML = `
         <div class="pane-top">
           <div class="odds-badge lg press ${tint}" onclick="openEditor('${side}')"><span class="tag">${isDog ? "DOG" : "FAV"}</span><span>${fmtOdds(odds)}</span><span style="opacity:.6;font-size:10px">▾</span></div>
           <a class="yt-btn lg press" href="${yt(fighter.name)}" target="_blank" rel="noopener">▶ Fights</a>
         </div>
-        ${stamp}${zones}
+        ${stamp}${zonesHtml}
         <div class="portrait-wrap"><div class="fig"><img src="${TIERS[bestTier](fighter.path)}" data-p="${fighter.path}" data-t="${bestTier}" data-i="${initials(fighter.name)}" alt="${fighter.name}" draggable="false" decoding="async" onerror="imgFail(this)" onload="imgOk(this)" />${dmg}</div></div>
         <div style="z-index:10">${ribbon}
         <div class="stat-card lg ${tint}" onclick="openProfile('${side}')"><span class="more">ⓘ MORE</span>
@@ -709,12 +771,19 @@
         const btn = hasStats ? `<button class="stats-btn lg press" onclick="openStats()">STATS</button>` : "";
         if (f.final) {
           const w = f.fighters.find(k => k.winner);
-          line = `<div class="live-line"><span class="grn">FINAL</span> ${w ? lastName(w.name) + " · " : ""}${f.method || ""}${f.method && f.method !== "Decision" ? ` R${f.round} ${f.clock}` : ""}${btn}</div>`;
+          line = `<div class="live-line"><span class="grn">${w ? "FINAL" : "NO CONTEST"}</span> ${w ? lastName(w.name) + " · " : ""}${w ? `${f.method || ""}${f.method && f.method !== "Decision" ? ` R${f.round} ${f.clock}` : ""}` : `R${f.round} ${f.clock}`}${btn}</div>`;
         } else if (fightLive(f)) {
           line = `<div class="live-line"><span class="live-dot"></span><span class="red">LIVE</span> R${f.round} ${clk(f)}${btn}</div>`;
         } else if (f.status === "STATUS_PRE_FIGHT") {
           line = `<div class="live-line"><span class="red">UP NEXT · WALKOUTS</span></div>`;
         }
+      }
+      if (f && f.fouls && f.fouls.length) {
+        const counts = {}; f.fouls.forEach(x => counts[x.label] = (counts[x.label] || 0) + 1);
+        const txt = Object.entries(counts).map(([k, n]) => `${n}× ${k.toUpperCase()}`).join(" · ");
+        const v = foulVictim(m);
+        const pick = v ? "" : `<span style="opacity:.7">who got hit?</span><button class="lg press" onclick="setVictim('left')">◀ ${lastName(left.fighter.name)}</button><button class="lg press" onclick="setVictim('right')">${lastName(right.fighter.name)} ▶</button>`;
+        line += `<div class="foul-bar">⚠ ${txt}${v ? ` → ${lastName(v)}` : ""} ${pick}</div>`;
       }
       $("boutLabel").innerHTML = `<div class="bl-title">${title}</div>${line}<div class="dots">${CARD.map((_, i) => `<span class="dot ${i === activeIndex ? "on" : ""}"></span>`).join("")}</div>`;
       $("prevBtn").disabled = activeIndex === 0;
