@@ -221,12 +221,17 @@
     /* eggplant bruise: deep purple that throbs */
     @keyframes throb { 0%,100% { opacity: var(--o); filter: grayscale(1) brightness(.42) sepia(1) saturate(6) hue-rotate(262deg) contrast(1.45); } 50% { opacity: 1; filter: grayscale(1) brightness(.55) sepia(1) saturate(8) hue-rotate(266deg) contrast(1.55); } }
     .fig .hit.foul.on { animation: throb 1.1s ease-in-out infinite; }
+    .groin-hit { position: absolute; left: 50%; top: 52%; width: 58%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; z-index: 3;
+      filter: drop-shadow(0 0 8px rgba(255,30,50,.9)) drop-shadow(0 0 18px rgba(255,0,30,.6)); animation: groinflash 1s ease-in-out infinite; }
+    .groin-hit .burst { transform-origin: 50% 50%; animation: burst 1s ease-out infinite; }
+    @keyframes groinflash { 0%,100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 50% { opacity: .55; transform: translate(-50%, -50%) scale(.88); } }
+    @keyframes burst { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
     .groin-glow { position: absolute; left: 30%; right: 30%; top: 46%; height: 12%; border-radius: 50%; pointer-events: none;
       background: radial-gradient(closest-side, rgba(95,25,120,.85), rgba(55,12,75,.45) 55%, transparent); filter: blur(7px); animation: pulseglow 1.1s ease-in-out infinite; mix-blend-mode: screen; }
     @keyframes pulseglow { 50% { transform: scale(1.25); opacity: .6; } }
     .eyepatch { position: absolute; top: 3.2%; left: 28%; width: 44%; height: 7%; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.8)); }
     .zones.tight { gap: 2.5vh; }
-    .zone.foulz { color: #c77dff; border-color: rgba(176,90,230,.6) !important; animation: pulse 1.4s ease-in-out infinite; }
+    .zone.foulz { color: #ff5a66; border-color: rgba(255,90,102,.6) !important; animation: pulse 1.4s ease-in-out infinite; }
     .foul-bar { margin-top: 5px; font-size: 10px; font-weight: 900; letter-spacing: .04em; color: #ff5a66; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
     .foul-bar button { padding: 3px 8px; border-radius: 999px; font-size: 9px; font-weight: 900; color: #fff; cursor: pointer; }
     .stamp.nc { color: var(--gold); border-color: rgba(245,196,81,.6) !important; }
@@ -478,6 +483,18 @@
       const v = foulVictim(m); if (!v || norm(v) !== norm(name)) return null;
       return { groin: f.fouls.filter(x => x.kind === "groin"), eye: f.fouls.filter(x => x.kind === "eye"), other: f.fouls.filter(x => x.kind === "other") };
     }
+    // Red eggplant-shaped impact marker with a burst, pinned at the crotch
+    const GROIN_HIT = `<svg class="groin-hit" viewBox="0 0 100 100" aria-label="low blow">
+      <defs><radialGradient id="gh" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ff6b6b"/><stop offset=".55" stop-color="#e3001b"/><stop offset="1" stop-color="#7a0010"/></radialGradient></defs>
+      <g class="burst" stroke="#ff2a3a" stroke-width="4" stroke-linecap="round" opacity=".9">
+        <path d="M50 4 L50 18"/><path d="M50 82 L50 96"/><path d="M4 50 L18 50"/><path d="M82 50 L96 50"/>
+        <path d="M17 17 L27 27"/><path d="M73 73 L83 83"/><path d="M83 17 L73 27"/><path d="M27 73 L17 83"/>
+      </g>
+      <g class="egg" transform="rotate(-28 50 52)">
+        <path d="M50 26 C63 26 68 38 66 52 C64 70 58 82 50 82 C41 82 35 70 34 54 C33 40 38 26 50 26 Z" fill="url(#gh)" stroke="#3a0008" stroke-width="2"/>
+        <path d="M43 27 C45 20 55 20 57 27 C54 25 46 25 43 27 Z" fill="#2e7d32"/><path d="M50 22 L50 15" stroke="#2e7d32" stroke-width="3.5" stroke-linecap="round"/>
+        <ellipse cx="44" cy="40" rx="4" ry="9" fill="#fff" opacity=".35"/>
+      </g></svg>`;
     const EYEPATCH = `<svg class="eyepatch" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 14 L100 6" stroke="#111" stroke-width="3"/><path d="M0 22 L100 30" stroke="#111" stroke-width="2.5" opacity=".7"/><ellipse cx="38" cy="18" rx="15" ry="13" fill="#0b0b0b" stroke="#333" stroke-width="1.5"/><ellipse cx="34" cy="13" rx="6" ry="3" fill="#fff" opacity=".12"/></svg>`;
     const dec = (o) => o > 0 ? 1 + o / 100 : 1 + 100 / Math.abs(o);
 
@@ -734,8 +751,7 @@
       const zonesHtml = absorbed ? zones : (foulChips ? `<div class="zones"><div class="zone-title">FOULS TAKEN</div>${foulChips}</div>` : "");
       let dmg = absorbed ? hitLayers(absorbed) : "";
       if (fl && fl.groin.length) {
-        const gm = "linear-gradient(to bottom, transparent 44%, #000 48%, #000 56%, transparent 60%)";
-        dmg += `<img class="hit foul" alt="" style="--o:.95;-webkit-mask-image:${gm};mask-image:${gm}" /><div class="groin-glow"></div>`;
+        dmg += GROIN_HIT;
       }
       if (fl && fl.eye.length) dmg += EYEPATCH;
       pane.innerHTML = `
