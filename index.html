@@ -212,6 +212,28 @@
     .sheet-scroll { max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     .feed-note { font-size: 10px; color: rgba(255,255,255,.4); text-align: center; margin-top: 8px; }
 
+    /* ---------- Fighter profile ---------- */
+    .stat-card { cursor: pointer; }
+    .stat-card .more { position: absolute; bottom: 9px; right: 12px; font-size: 9px; font-weight: 900; letter-spacing: .06em; color: rgba(255,255,255,.55); }
+    .card-head { padding-right: 0; }
+    .pf-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .pf-head img.flag { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+    .pf-name { font-size: 20px; font-weight: 900; text-transform: uppercase; line-height: 1.05; }
+    .pf-nick { font-size: 12px; font-weight: 700; color: var(--gold); margin-top: 2px; }
+    .pf-rec { margin-left: auto; text-align: right; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .pf-rec small { display: block; font-size: 9px; letter-spacing: .06em; color: rgba(255,255,255,.55); }
+    .pf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .pf-cell { padding: 10px; border-radius: 16px; text-align: center; }
+    .pf-cell .l { font-size: 9px; font-weight: 800; letter-spacing: .06em; color: rgba(255,255,255,.55); }
+    .pf-cell .v { font-size: 16px; font-weight: 900; margin-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pf-cell .d { font-size: 10px; font-weight: 800; margin-top: 2px; }
+    .adv { color: #3ee07f; } .disadv { color: #ff5a66; }
+    .pf-sec { font-size: 10px; font-weight: 900; letter-spacing: .08em; color: rgba(255,255,255,.5); margin: 4px 2px 8px; }
+    .pf-wide { grid-column: span 3; text-align: left; display: flex; justify-content: space-between; gap: 10px; }
+    .pf-wide .v { font-size: 13px; margin: 0; }
+    .pf-link { display: block; text-align: center; margin-top: 6px; padding: 10px; border-radius: 14px; color: #fff; text-decoration: none; font-size: 12px; font-weight: 800; }
+    .pf-load { text-align: center; padding: 30px 0; color: rgba(255,255,255,.6); font-weight: 700; }
+
     @media (max-width: 760px) {
       .event-sub { display: none; }
       .bet-btn .arrow, .bet-btn .stake { display: none; }
@@ -248,6 +270,9 @@
       <div class="pane fav" id="rightPane"></div>
       <div class="swipe-hint lg" id="swipeHint">← Swipe between fights →</div>
     </div>
+  </div>
+  <div class="modal-backdrop" id="profileBackdrop">
+    <div class="modal sheet lg" id="profileSheet"></div>
   </div>
   <div class="modal-backdrop" id="statsBackdrop">
     <div class="modal sheet lg" id="statsSheet"></div>
@@ -490,6 +515,78 @@
     };
     document.getElementById("statsBackdrop").onclick = (e) => { if (e.target.id === "statsBackdrop") e.currentTarget.classList.remove("open"); };
 
+    // ---------- Fighter profile pop-up ----------
+    const PROFILE = {};
+    async function getProfile(id) {
+      if (!id) return null;
+      if (PROFILE[id]) return PROFILE[id];
+      try { const r = await fetch(`/api/fighter?id=${id}`); if (!r.ok) throw 0; return (PROFILE[id] = await r.json()); } catch (e) { return null; }
+    }
+    // ESPN ids come from the live feed; fetch it once if it hasn't arrived yet
+    async function espnIds(m) {
+      if (!LIVE) { try { const r = await fetch("/api/live"); if (r.ok) LIVE = await r.json(); } catch (e) {} }
+      const f = liveFor(m); if (!f) return {};
+      const byName = (n) => (f.fighters.find(k => norm(k.name) === norm(n)) || {}).id;
+      return { a: byName(m.a.name), b: byName(m.b.name) };
+    }
+    window.openProfile = async (side) => {
+      const m = CARD[activeIndex], corners = getCorners(m), me = corners[side], opp = corners[side === "left" ? "right" : "left"];
+      const tint = side === "left" ? "tint-dog" : "tint-fav";
+      const sheet = $("profileSheet");
+      sheet.innerHTML = `<div class="pf-load">Loading ${me.fighter.name}…</div>`;
+      $("profileBackdrop").classList.add("open");
+      const ids = await espnIds(m);
+      const myId = me.fighter === m.a ? ids.a : ids.b, oppId = me.fighter === m.a ? ids.b : ids.a;
+      const [p, o] = await Promise.all([getProfile(myId), getProfile(oppId)]);
+      if (!p) { sheet.innerHTML = `<div class="pf-load">Couldn't load profile right now — try again in a moment.</div>`; return; }
+      const lf = liveFighter(m, me.fighter.name);
+      const record = (lf.me && lf.me.record) || me.fighter.record;
+      const diff = (a, b, unit) => {
+        if (a == null || b == null) return "";
+        const d = Math.round((a - b) * 10) / 10;
+        if (!d) return `<div class="d" style="opacity:.5">even</div>`;
+        return `<div class="d ${d > 0 ? "adv" : "disadv"}">${d > 0 ? "+" : ""}${d}${unit} vs ${lastName(opp.fighter.name).charAt(0) + lastName(opp.fighter.name).slice(1).toLowerCase()}</div>`;
+      };
+      const ageDiff = (p.age != null && o && o.age != null) ? (() => { const d = p.age - o.age; return d ? `<div class="d" style="opacity:.7">${d > 0 ? d + " yrs older" : -d + " yrs younger"}</div>` : ""; })() : "";
+      const cell = (l, v, extra = "") => `<div class="pf-cell lg ${tint}"><div class="l">${l}</div><div class="v">${v ?? "—"}</div>${extra}</div>`;
+      const c = p.career || {};
+      const num = (x, suf = "") => x == null ? "—" : (Math.round(x * 100) / 100) + suf;
+      const wide = (l, v) => v ? `<div class="pf-cell pf-wide lg"><div class="l">${l}</div><div class="v">${v}</div></div>` : "";
+      sheet.innerHTML = `
+        <div class="pf-head">
+          ${p.flag ? `<img class="flag" src="${p.flag}" alt="${p.country || ""}" />` : ""}
+          <div><div class="pf-name">${p.name}</div>${p.nickname ? `<div class="pf-nick">"${p.nickname}"</div>` : ""}</div>
+          <div class="pf-rec">${record}<small>RECORD</small></div>
+        </div>
+        <div class="sheet-scroll">
+          <div class="pf-sec">TALE OF THE TAPE</div>
+          <div class="pf-grid">
+            ${cell("HEIGHT", p.height, diff(p.heightIn, o && o.heightIn, '"'))}
+            ${cell("REACH", p.reach, diff(p.reachIn, o && o.reachIn, '"'))}
+            ${cell("WEIGHT", p.weight)}
+            ${cell("AGE", p.age, ageDiff)}
+            ${cell("STANCE", p.stance)}
+            ${cell("DIVISION", p.weightClass || m.div)}
+          </div>
+          <div class="pf-sec">CAREER AVERAGES</div>
+          <div class="pf-grid">
+            ${cell("SIG STR / MIN", num(c.slpm))}
+            ${cell("STRIKE ACC", num(c.strAcc, "%"))}
+            ${cell("TD / 15 MIN", num(c.tdAvg))}
+            ${cell("TD ACC", num(c.tdAcc, "%"))}
+            ${cell("SUB / 15 MIN", num(c.subAvg))}
+            ${cell("ODDS", fmtOdds(me.odds), `<div class="d" style="opacity:.7">${impliedProb(me.odds)}% implied</div>`)}
+          </div>
+          <div class="pf-grid">
+            ${wide("COUNTRY", p.country)}
+            ${wide("TEAM", p.team)}
+            ${wide("STYLE", p.style)}
+          </div>
+          ${p.espn ? `<a class="pf-link lg press" href="${p.espn}" target="_blank" rel="noopener">Full profile & fight history on ESPN →</a>` : ""}
+        </div>`;
+    };
+    document.getElementById("profileBackdrop").onclick = (e) => { if (e.target.id === "profileBackdrop") e.currentTarget.classList.remove("open"); };
+
     // Preload the neighbouring fights so swiping is instant
     function preloadAround(i) { [i - 1, i + 1].forEach(j => { const m = CARD[j]; if (m) [m.a, m.b].forEach(f => { new Image().src = TIERS[bestTier](f.path); }); }); }
 
@@ -556,7 +653,7 @@
         ${stamp}${zones}
         <div class="portrait-wrap"><div class="fig"><img src="${TIERS[bestTier](fighter.path)}" data-p="${fighter.path}" data-t="${bestTier}" data-i="${initials(fighter.name)}" alt="${fighter.name}" draggable="false" decoding="async" onerror="imgFail(this)" onload="imgOk(this)" />${dmg}</div></div>
         <div style="z-index:10">${ribbon}
-        <div class="stat-card lg ${tint}">
+        <div class="stat-card lg ${tint}" onclick="openProfile('${side}')"><span class="more">ⓘ MORE</span>
           <div class="card-head">
             <div style="min-width:0"><div class="fighter-name">${fighter.name}</div><div class="fighter-meta">${record} • ${m.div}</div></div>
             <div class="prob">${impliedProb(odds)}%</div>
