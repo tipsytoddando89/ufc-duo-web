@@ -172,6 +172,46 @@
     .leg .ls { flex: 0 0 auto; font-size: 11px; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
     .ticket-note { font-size: 10px; color: rgba(255,255,255,.45); text-align: center; margin-top: 6px; }
 
+    /* ---------- Live results & damage ---------- */
+    .fig { position: relative; display: inline-block; height: 100%; }
+    .fig img { display: block; height: 100%; width: auto; max-width: none; }
+    .dmg { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s;
+      -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+      mix-blend-mode: hard-light; }
+    .dmg.on { opacity: .9; }
+    .zones { position: absolute; top: 24%; z-index: 12; display: flex; flex-direction: column; gap: 14vh; pointer-events: none; }
+    .pane.dog .zones { left: 46px; } .pane.fav .zones { right: 46px; align-items: flex-end; }
+    .zone { padding: 4px 8px; border-radius: 12px; font-size: 10px; font-weight: 900; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .zone b { font-size: 13px; margin-left: 4px; }
+    .zone .heat { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+    .pane.lost .fig img { filter: grayscale(.9) brightness(.55) drop-shadow(0 14px 28px rgba(0,0,0,.9)); }
+    .pane.won .fig img { filter: drop-shadow(0 0 26px rgba(62,224,127,.5)) drop-shadow(0 14px 28px rgba(0,0,0,.9)); }
+    .stamp { position: absolute; top: 46px; z-index: 14; padding: 6px 12px; border-radius: 14px; font-size: 18px; font-weight: 900; letter-spacing: .08em; transform: rotate(-8deg); }
+    .pane.dog .stamp { left: 14px; } .pane.fav .stamp { right: 14px; transform: rotate(8deg); }
+    .stamp.win { color: #3ee07f; border-color: rgba(62,224,127,.6) !important; }
+    .stamp.loss { color: #ff5a66; border-color: rgba(255,90,102,.5) !important; }
+    .stamp small { display: block; font-size: 9px; letter-spacing: .04em; color: rgba(255,255,255,.75); margin-top: 1px; }
+    .live-line { margin-top: 5px; font-size: 10px; font-weight: 900; letter-spacing: .05em; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .live-line .red { color: #ff5a66; }
+    .live-line .grn { color: #3ee07f; }
+    .stats-btn { margin-left: 4px; padding: 3px 9px; border-radius: 999px; font-size: 9px; font-weight: 900; letter-spacing: .06em; color: #fff; cursor: pointer; pointer-events: auto; }
+    .bout-label { pointer-events: auto; }
+    .pill .w { color: #3ee07f; } .pill .l { opacity: .45; text-decoration: line-through; }
+    .srow { display: grid; grid-template-columns: 1fr 86px 1fr; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-variant-numeric: tabular-nums; }
+    .srow .lbl { text-align: center; font-size: 10px; font-weight: 900; letter-spacing: .06em; color: rgba(255,255,255,.6); }
+    .srow .v { font-size: 15px; font-weight: 900; }
+    .srow .v small { font-size: 11px; opacity: .55; font-weight: 700; }
+    .srow .lft { text-align: left; } .srow .rgt { text-align: right; }
+    .bar { height: 4px; border-radius: 2px; margin-top: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 2px; }
+    .lft .bar i { background: var(--dog); margin-left: auto; } .rgt .bar i { background: var(--fav); }
+    .shead { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-bottom: 6px; }
+    .shead .n { font-size: 14px; font-weight: 900; text-transform: uppercase; }
+    .shead .n.d { color: var(--dog); } .shead .n.f { color: var(--fav); text-align: right; }
+    .shead .mid { font-size: 10px; font-weight: 800; color: rgba(255,255,255,.6); text-align: center; }
+    .sheet-scroll { max-height: 62vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .feed-note { font-size: 10px; color: rgba(255,255,255,.4); text-align: center; margin-top: 8px; }
+
     @media (max-width: 760px) {
       .event-sub { display: none; }
       .bet-btn .arrow, .bet-btn .stake { display: none; }
@@ -179,6 +219,8 @@
       .bl-title { font-size: 9px; }
       .portrait-wrap { inset: 92px -10% 64px -10%; }
       .fighter-name { font-size: 13px; }
+      .stamp { top: 112px; font-size: 15px; }
+      .zones { top: 34%; gap: 10vh; }
     }
     @media (prefers-reduced-motion: reduce) { .ambient, .anim-next *, .anim-prev * { animation: none !important; } }
   </style>
@@ -206,6 +248,9 @@
       <div class="pane fav" id="rightPane"></div>
       <div class="swipe-hint lg" id="swipeHint">← Swipe between fights →</div>
     </div>
+  </div>
+  <div class="modal-backdrop" id="statsBackdrop">
+    <div class="modal sheet lg" id="statsSheet"></div>
   </div>
   <div class="modal-backdrop" id="ticketBackdrop">
     <div class="modal sheet lg" id="ticket"></div>
@@ -264,6 +309,8 @@
       el.dataset.t = t; el.src = TIERS[t](el.dataset.p);
     };
     window.imgOk = (el) => {
+      const o = el.nextElementSibling;
+      if (o && o.classList.contains("dmg")) { const u = `url("${el.currentSrc || el.src}")`; o.style.webkitMaskImage = u; o.style.maskImage = u; o.classList.add("on"); }
       const t = Number(el.dataset.t);
       if (t !== bestTier && t < TIERS.length - 1) { bestTier = t; try { localStorage.setItem("ufc-img-tier", t); } catch (e) {} }
     };
@@ -310,6 +357,45 @@
         b: F("Nilson Rojas", "9-1-0", "2026-12/ROJAS_NILSON_R_12-12.png"), oddsB: 180 }
     ];
 
+    // ---------- Live results & stats (ESPN via /api/live) ----------
+    let LIVE = null, liveSig = "";
+    const norm = (x) => (x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    function liveFor(m) {
+      if (!LIVE) return null;
+      const a = norm(m.a.name), b = norm(m.b.name);
+      return LIVE.fights.find(f => f.fighters.some(k => norm(k.name) === a) || f.fighters.some(k => norm(k.name) === b)) || null;
+    }
+    function liveFighter(m, name) {
+      const f = liveFor(m); if (!f) return {};
+      const me = f.fighters.find(k => norm(k.name) === norm(name));
+      const opp = f.fighters.find(k => k !== me);
+      return { f, me, opp };
+    }
+    const fightLive = (f) => f && !f.final && f.state === "in" && f.round > 0;
+    async function pollLive() {
+      try {
+        const r = await fetch("/api/live", { cache: "no-store" });
+        if (!r.ok) throw 0;
+        const j = await r.json();
+        const sig = JSON.stringify(j.fights);
+        LIVE = j;
+        if (sig !== liveSig) { liveSig = sig; render(); }
+      } catch (e) {}
+      const anyLive = LIVE && LIVE.fights.some(f => !f.final);
+      setTimeout(pollLive, anyLive ? 20000 : 120000);
+    }
+    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+    function heatColor(n) {
+      if (!n) return "rgba(0,0,0,0)";
+      const t = Math.min(n / 25, 1);
+      const g = Math.round(210 - 190 * t), a = (0.35 + 0.5 * t).toFixed(2);
+      return `rgba(255,${g},40,${a})`;
+    }
+    function dmgGradient(st) {
+      const h = heatColor(st.head.l + st.kd * 6), b = heatColor(st.body.l), l = heatColor(st.legs.l);
+      return `linear-gradient(to bottom, ${h} 0%, ${h} 13%, ${b} 21%, ${b} 46%, ${l} 55%, ${l} 100%)`;
+    }
+
     // ---------- Todd's bets ----------
     // status: "pending" | "won" | "lost"  (update after each fight)
     const BETTOR = "Todd";
@@ -323,7 +409,13 @@
     };
     const legFor = (i) => TICKET.legs.find(l => l.fight === i);
     const money = (n) => "$" + n.toFixed(2);
+    function liveLegStatus(l) {
+      const lf = liveFighter(CARD[l.fight], l.pick);
+      if (lf.f && lf.f.final && lf.me) return lf.me.winner ? "won" : (lf.opp && lf.opp.winner ? "lost" : "pending");
+      return l.status;
+    }
     function legState(l) {
+      l = { ...l, status: liveLegStatus(l) };
       if (l.status === "won") return { cls: "st-won", txt: "WON ✓" };
       if (l.status === "lost") return { cls: "st-lost", txt: "LOST ✕" };
       const st = STARTS[l.fight], now = Date.now();
@@ -331,9 +423,10 @@
       return { cls: "", txt: `${st.exact ? "" : "~"}${clock(st.t)}` };
     }
     function ticketState() {
-      if (TICKET.legs.some(l => l.status === "lost")) return { cls: "st-lost", txt: "Busted" };
-      if (TICKET.legs.every(l => l.status === "won")) return { cls: "st-won", txt: "Winner!" };
-      const won = TICKET.legs.filter(l => l.status === "won").length;
+      const sts = TICKET.legs.map(liveLegStatus);
+      if (sts.every(x => x === "won")) return { cls: "st-won", txt: "Winner!" };
+      if (sts.some(x => x === "lost")) return { cls: "st-lost", txt: `Busted · ${sts.filter(x => x === "lost").length}/${sts.length} lost` };
+      const won = sts.filter(x => x === "won").length;
       return { cls: "", txt: `${won}/${TICKET.legs.length} legs hit` };
     }
     function renderBetBtn() {
@@ -363,6 +456,40 @@
     window.closeTicket = () => $("ticketBackdrop").classList.remove("open");
     document.getElementById("ticketBackdrop").onclick = (e) => { if (e.target.id === "ticketBackdrop") closeTicket(); };
 
+    window.openStats = () => {
+      const m = CARD[activeIndex], f = liveFor(m); if (!f) return;
+      const { left, right } = getCorners(m);
+      const L = liveFighter(m, left.fighter.name).me, R = liveFighter(m, right.fighter.name).me;
+      if (!L || !R) return;
+      const a = L.stats || {}, b = R.stats || {};
+      const frac = (x) => x ? `${x.l}<small>/${x.a}</small>` : "–";
+      const row = (lbl, lv, rv, ln, rn) => {
+        const mx = Math.max(ln, rn, 1);
+        return `<div class="srow"><div class="lft"><div class="v">${lv}</div><div class="bar"><i style="width:${ln / mx * 100}%"></i></div></div><div class="lbl">${lbl}</div><div class="rgt"><div class="v">${rv}</div><div class="bar"><i style="width:${rn / mx * 100}%"></i></div></div></div>`;
+      };
+      const g = (o, k) => (o[k] && o[k].l) || 0;
+      let judges = "";
+      if (f.final && f.method === "Decision" && L.scores.length) judges = row("JUDGES", L.scores.join(" · "), R.scores.join(" · "), 0, 0);
+      const status = f.final ? `FINAL · ${f.method || ""}${f.method && f.method !== "Decision" ? ` R${f.round} ${f.clock}` : ""}` : fightLive(f) ? `LIVE · R${f.round} ${f.clock}` : f.detail;
+      $("statsSheet").innerHTML = `
+        <div class="shead"><div class="n d">${left.fighter.name}${L.winner ? " ✓" : ""}</div><div class="mid">${status}</div><div class="n f">${right.fighter.name}${R.winner ? " ✓" : ""}</div></div>
+        <div class="sheet-scroll">
+          ${row("KD", a.kd ?? "–", b.kd ?? "–", a.kd || 0, b.kd || 0)}
+          ${row("TOT STR", frac(a.tot), frac(b.tot), g(a, "tot"), g(b, "tot"))}
+          ${row("SIG STR", frac(a.sig), frac(b.sig), g(a, "sig"), g(b, "sig"))}
+          ${row("HEAD", frac(a.head), frac(b.head), g(a, "head"), g(b, "head"))}
+          ${row("BODY", frac(a.body), frac(b.body), g(a, "body"), g(b, "body"))}
+          ${row("LEGS", frac(a.legs), frac(b.legs), g(a, "legs"), g(b, "legs"))}
+          ${row("CONTROL", mmss(a.ctrl || 0), mmss(b.ctrl || 0), a.ctrl || 0, b.ctrl || 0)}
+          ${row("TD", frac(a.td), frac(b.td), g(a, "td"), g(b, "td"))}
+          ${row("SUB ATT", a.sub ?? "–", b.sub ?? "–", a.sub || 0, b.sub || 0)}
+          ${judges}
+        </div>
+        <div class="feed-note">Live from ESPN · refreshes every 20s · updated ${new Date(LIVE.updated).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}</div>`;
+      $("statsBackdrop").classList.add("open");
+    };
+    document.getElementById("statsBackdrop").onclick = (e) => { if (e.target.id === "statsBackdrop") e.currentTarget.classList.remove("open"); };
+
     // Preload the neighbouring fights so swiping is instant
     function preloadAround(i) { [i - 1, i + 1].forEach(j => { const m = CARD[j]; if (m) [m.a, m.b].forEach(f => { new Image().src = TIERS[bestTier](f.path); }); }); }
 
@@ -384,12 +511,17 @@
         ? { left: { fighter: m.a, odds: m.oddsA, key: "A" }, right: { fighter: m.b, odds: m.oddsB, key: "B" } }
         : { left: { fighter: m.b, odds: m.oddsB, key: "B" }, right: { fighter: m.a, odds: m.oddsA, key: "A" } };
     }
+    function pillName(m, c, cls) {
+      const lf = liveFighter(m, c.fighter.name), fin = lf.f && lf.f.final;
+      const w = fin && lf.me && lf.me.winner, l = fin && lf.opp && lf.opp.winner;
+      return `<span class="${cls} ${l ? "l" : ""}">${w ? '<span class="w">✓</span> ' : ""}${lastName(c.fighter.name)} ${fmtOdds(c.odds)}</span>`;
+    }
     function renderSwitcher() {
       let html = "", lastSect = null;
       CARD.forEach((m, idx) => {
         if (m.sect !== lastSect) { html += `<div class="sect">${m.sect}</div>`; lastSect = m.sect; }
         const { left, right } = getCorners(m);
-        html += `<button class="pill lg press ${idx === activeIndex ? "active" : ""}" data-i="${idx}" onclick="go(${idx})">${legFor(idx) ? '<span class="bet-chip">$</span>' : ""}${m.rounds === 5 ? '<span class="five">5R</span>' : ""}<span class="dog-txt">${lastName(left.fighter.name)} ${fmtOdds(left.odds)}</span><span style="opacity:.45">vs</span><span class="fav-txt">${lastName(right.fighter.name)} ${fmtOdds(right.odds)}</span></button>`;
+        html += `<button class="pill lg press ${idx === activeIndex ? "active" : ""}" data-i="${idx}" onclick="go(${idx})">${legFor(idx) ? '<span class="bet-chip">$</span>' : ""}${m.rounds === 5 ? '<span class="five">5R</span>' : ""}${pillName(m, left, "dog-txt")}<span style="opacity:.45">vs</span>${pillName(m, right, "fav-txt")}${fightLive(liveFor(m)) ? '<span class="live-dot"></span>' : ""}</button>`;
       });
       $("switcher").innerHTML = html;
       const active = $("switcher").querySelector(".pill.active");
@@ -403,17 +535,30 @@
       pane.classList.toggle("picked", !!mine);
       pane.classList.toggle("faded", !!leg && !mine);
       const ls = mine ? legState(leg) : null;
-      const ribbon = mine ? `<div class="pick-ribbon lg tint-gold">★ ${BETTOR}'s pick · ${fmtOdds(leg.odds)} ${leg.status === "pending" ? "" : `<span class="st ${ls.cls}">${ls.txt}</span>`}</div>` : "";
+      const lst = mine ? liveLegStatus(leg) : null;
+      const ribbon = mine ? `<div class="pick-ribbon lg tint-gold">★ ${BETTOR}'s pick · ${fmtOdds(leg.odds)} ${lst === "pending" ? "" : `<span class="st ${ls.cls}">${ls.txt}</span>`}</div>` : "";
+      // live result + damage
+      const lf = liveFighter(m, fighter.name), f = lf.f;
+      const won = f && f.final && lf.me && lf.me.winner, lost = f && f.final && lf.opp && lf.opp.winner;
+      pane.classList.toggle("won", !!won); pane.classList.toggle("lost", !!lost);
+      const resTxt = f && f.final ? `${f.method || "Final"}${f.method === "Decision" ? "" : ` · R${f.round} ${f.clock}`}` : "";
+      const stamp = won ? `<div class="stamp lg win">WIN<small>${resTxt}</small></div>` : lost ? `<div class="stamp lg loss">LOSS<small>${resTxt}</small></div>` : "";
+      const absorbed = lf.opp && lf.opp.stats;
+      const record = (lf.me && lf.me.record) || fighter.record;
+      const zones = absorbed ? `<div class="zones">${[["HEAD", absorbed.head.l + ""], ["BODY", absorbed.body.l + ""], ["LEGS", absorbed.legs.l + ""]].map(([z, n]) =>
+        `<div class="zone lg"><span class="heat" style="background:${heatColor(+n || 0.0001).replace(/,[\d.]+\)$/, ",1)")}"></span>${z}<b>${n}</b></div>`).join("")}</div>` : "";
+      const dmg = absorbed ? `<div class="dmg" style="background:${dmgGradient(absorbed)}"></div>` : "";
       pane.innerHTML = `
         <div class="pane-top">
           <div class="odds-badge lg press ${tint}" onclick="openEditor('${side}')"><span class="tag">${isDog ? "DOG" : "FAV"}</span><span>${fmtOdds(odds)}</span><span style="opacity:.6;font-size:10px">▾</span></div>
           <a class="yt-btn lg press" href="${yt(fighter.name)}" target="_blank" rel="noopener">▶ Fights</a>
         </div>
-        <div class="portrait-wrap"><img src="${TIERS[bestTier](fighter.path)}" data-p="${fighter.path}" data-t="${bestTier}" data-i="${initials(fighter.name)}" alt="${fighter.name}" draggable="false" decoding="async" onerror="imgFail(this)" onload="imgOk(this)" /></div>
+        ${stamp}${zones}
+        <div class="portrait-wrap"><div class="fig"><img src="${TIERS[bestTier](fighter.path)}" data-p="${fighter.path}" data-t="${bestTier}" data-i="${initials(fighter.name)}" alt="${fighter.name}" draggable="false" decoding="async" onerror="imgFail(this)" onload="imgOk(this)" />${dmg}</div></div>
         <div style="z-index:10">${ribbon}
         <div class="stat-card lg ${tint}">
           <div class="card-head">
-            <div style="min-width:0"><div class="fighter-name">${fighter.name}</div><div class="fighter-meta">${fighter.record} • ${m.div}</div></div>
+            <div style="min-width:0"><div class="fighter-name">${fighter.name}</div><div class="fighter-meta">${record} • ${m.div}</div></div>
             <div class="prob">${impliedProb(odds)}%</div>
           </div>
           <div class="stats-row">
@@ -430,7 +575,21 @@
       renderPane("leftPane", left, true, m);
       renderPane("rightPane", right, false, m);
       const title = m.title ? `<span class="gold">${m.title}</span> · ${m.rounds} Rds` : `${m.div} · ${m.rounds} Rds`;
-      $("boutLabel").innerHTML = `<div class="bl-title">${title}</div><div class="dots">${CARD.map((_, i) => `<span class="dot ${i === activeIndex ? "on" : ""}"></span>`).join("")}</div>`;
+      const f = liveFor(m);
+      let line = "";
+      if (f) {
+        const hasStats = f.fighters.some(k => k.stats);
+        const btn = hasStats ? `<button class="stats-btn lg press" onclick="openStats()">STATS</button>` : "";
+        if (f.final) {
+          const w = f.fighters.find(k => k.winner);
+          line = `<div class="live-line"><span class="grn">FINAL</span> ${w ? lastName(w.name) + " · " : ""}${f.method || ""}${f.method && f.method !== "Decision" ? ` R${f.round} ${f.clock}` : ""}${btn}</div>`;
+        } else if (fightLive(f)) {
+          line = `<div class="live-line"><span class="live-dot"></span><span class="red">LIVE</span> R${f.round} ${f.clock}${btn}</div>`;
+        } else if (f.status === "STATUS_PRE_FIGHT") {
+          line = `<div class="live-line"><span class="red">UP NEXT · WALKOUTS</span></div>`;
+        }
+      }
+      $("boutLabel").innerHTML = `<div class="bl-title">${title}</div>${line}<div class="dots">${CARD.map((_, i) => `<span class="dot ${i === activeIndex ? "on" : ""}"></span>`).join("")}</div>`;
       $("prevBtn").disabled = activeIndex === 0;
       $("nextBtn").disabled = activeIndex === CARD.length - 1;
       const split = $("split");
@@ -510,6 +669,20 @@
     const clock = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" });
     function tickCountdown() {
       const now = Date.now(), i = activeIndex, st = STARTS[i], el = $("countdown");
+      const lf = liveFor(CARD[i]);
+      if (lf && lf.final) {
+        const w = lf.fighters.find(k => k.winner);
+        el.innerHTML = `<div><div class="cd-label">Final</div><div class="cd-sub">${lf.method || ""}</div></div><span class="cd-time" style="color:#3ee07f">${w ? lastName(w.name) : "—"}</span>`;
+        return;
+      }
+      if (fightLive(lf)) {
+        el.innerHTML = `<span class="live-dot"></span><div><div class="cd-label">Round ${lf.round}</div><div class="cd-sub">of ${lf.rounds}</div></div><span class="cd-time">${lf.clock}</span>`;
+        return;
+      }
+      if (lf && lf.status === "STATUS_PRE_FIGHT") {
+        el.innerHTML = `<span class="live-dot"></span><div><div class="cd-label">Up next</div><div class="cd-sub">Walkouts</div></div><span class="cd-time" style="color:var(--gold)">NOW</span>`;
+        return;
+      }
       const end = i > 0 ? STARTS[i - 1].t : st.t + 45 * 60000;
       const when = `${st.exact ? "" : "Est. "}${clock(st.t)} PT`;
       if (now >= end) {
@@ -551,6 +724,7 @@
       render();
     };
     render();
+    pollLive();
   </script>
 </body>
 </html>
