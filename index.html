@@ -170,6 +170,8 @@
     .leg .pk { font-size: 14px; font-weight: 900; color: var(--gold); }
     .leg .vs { font-size: 11px; color: rgba(255,255,255,.6); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .leg .ls { flex: 0 0 auto; font-size: 11px; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+    .tkt + .tkt { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.12); }
+    .tcount { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(245,196,81,.25); color: var(--gold); }
     .ticket-note { font-size: 10px; color: rgba(255,255,255,.45); text-align: center; margin-top: 6px; }
 
     /* ---------- Live results & damage ---------- */
@@ -441,15 +443,21 @@
     // ---------- Todd's bets ----------
     // status: "pending" | "won" | "lost"  (update after each fight)
     const BETTOR = "Todd";
-    const TICKET = {
-      label: "3-Leg Parlay", odds: 482, stake: 20.00, payout: 116.47,
-      legs: [
-        { fight: 12, pick: "Nilson Rojas",      odds: 175,  status: "pending" },
-        { fight: 11, pick: "Shanelle Dyer",     odds: -300, status: "pending" },
-        { fight: 10, pick: "Malcolm Wellmaker", odds: -170, status: "pending" }
-      ]
-    };
-    const legFor = (i) => TICKET.legs.find(l => l.fight === i);
+    // Newest first. Legs are graded automatically from the live feed.
+    const TICKETS = [
+      { id: "#235", label: "2-Leg Parlay", odds: 696, stake: 20.00, payout: 159.25,
+        legs: [
+          { fight: 6, pick: "Chase Hooper",   odds: 145, status: "pending" },
+          { fight: 5, pick: "Kyler Phillips", odds: 225, status: "pending" }
+        ] },
+      { id: "#234", label: "3-Leg Parlay", odds: 482, stake: 20.00, payout: 116.47,
+        legs: [
+          { fight: 12, pick: "Nilson Rojas",      odds: 175,  status: "pending" },
+          { fight: 11, pick: "Shanelle Dyer",     odds: -300, status: "pending" },
+          { fight: 10, pick: "Malcolm Wellmaker", odds: -170, status: "pending" }
+        ] }
+    ];
+    const legFor = (i) => { for (const t of TICKETS) { const l = t.legs.find(l => l.fight === i); if (l) return l; } return null; };
     const money = (n) => "$" + n.toFixed(2);
     function liveLegStatus(l) {
       const lf = liveFighter(CARD[l.fight], l.pick);
@@ -464,7 +472,7 @@
       if (now >= st.t) return { cls: "st-live", txt: "● LIVE" };
       return { cls: "", txt: `${st.exact ? "" : "~"}${clock(st.t)}` };
     }
-    function ticketState() {
+    function ticketState(TICKET) {
       const sts = TICKET.legs.map(liveLegStatus);
       if (sts.every(x => x === "won")) return { cls: "st-won", txt: "Winner!" };
       if (sts.some(x => x === "lost")) return { cls: "st-lost", txt: `Busted · ${sts.filter(x => x === "lost").length}/${sts.length} lost` };
@@ -472,27 +480,32 @@
       return { cls: "", txt: `${won}/${TICKET.legs.length} legs hit` };
     }
     function renderBetBtn() {
-      const ts = ticketState();
-      $("betBtn").innerHTML = `<span>🎟</span><span class="stake">${money(TICKET.stake)}</span><span class="arrow">→</span><span class="amt ${ts.cls}">${money(TICKET.payout)}</span>`;
+      const alive = TICKETS.filter(t => ticketState(t).cls !== "st-lost");
+      const show = alive[0] || TICKETS[0], ts = ticketState(show);
+      const count = TICKETS.length > 1 ? `<span class="tcount">${alive.length}/${TICKETS.length}</span>` : "";
+      $("betBtn").innerHTML = `<span>🎟</span>${count}<span class="stake">${money(show.stake)}</span><span class="arrow">→</span><span class="amt ${ts.cls}">${money(show.payout)}</span>`;
     }
     window.openTicket = () => {
-      const ts = ticketState();
-      const legs = TICKET.legs.map(l => {
-        const m = CARD[l.fight], other = [m.a, m.b].find(f => f.name !== l.pick), s = legState(l);
-        return `<div class="leg lg press" onclick="closeTicket(); go(${l.fight})">
-          <div class="o">${fmtOdds(l.odds)}</div>
-          <div class="who"><div class="pk">${l.pick}</div><div class="vs">vs ${other.name} · ${m.div}</div></div>
-          <div class="ls ${s.cls}">${s.txt}</div></div>`;
+      const html = TICKETS.map(TICKET => {
+        const ts = ticketState(TICKET);
+        const legs = TICKET.legs.map(l => {
+          const m = CARD[l.fight], other = [m.a, m.b].find(f => f.name !== l.pick), st = legState(l);
+          return `<div class="leg lg press" onclick="closeTicket(); go(${l.fight})">
+            <div class="o">${fmtOdds(l.odds)}</div>
+            <div class="who"><div class="pk">${l.pick}</div><div class="vs">vs ${other.name} · ${m.div}</div></div>
+            <div class="ls ${st.cls}">${st.txt}</div></div>`;
+        }).join("");
+        return `<div class="tkt">
+          <h3><span>${BETTOR}'s ${TICKET.label} <small style="opacity:.5">${TICKET.id}</small></span><small class="${ts.cls}">${ts.txt}</small></h3>
+          <div class="ticket-top">
+            <div class="tk lg tint-gold"><div class="l">ODDS</div><div class="v" style="color:var(--gold)">${fmtOdds(TICKET.odds)}</div></div>
+            <div class="tk lg"><div class="l">WAGER</div><div class="v">${money(TICKET.stake)}</div></div>
+            <div class="tk lg tint-gold"><div class="l">TO RETURN</div><div class="v" style="color:var(--gold)">${money(TICKET.payout)}</div></div>
+          </div>${legs}</div>`;
       }).join("");
-      $("ticket").innerHTML = `
-        <h3><span>${BETTOR}'s ${TICKET.label}</span><small class="${ts.cls}">${ts.txt}</small></h3>
-        <div class="ticket-top">
-          <div class="tk lg tint-gold"><div class="l">ODDS</div><div class="v" style="color:var(--gold)">${fmtOdds(TICKET.odds)}</div></div>
-          <div class="tk lg"><div class="l">WAGER</div><div class="v">${money(TICKET.stake)}</div></div>
-          <div class="tk lg tint-gold"><div class="l">TO RETURN</div><div class="v" style="color:var(--gold)">${money(TICKET.payout)}</div></div>
-        </div>
-        ${legs}
-        <div class="ticket-note">Tap a leg to jump to the fight · times are Pacific, ~ = estimated</div>`;
+      const staked = TICKETS.reduce((a, t) => a + t.stake, 0);
+      $("ticket").innerHTML = `<div class="sheet-scroll">${html}</div>
+        <div class="ticket-note">${TICKETS.length} tickets · ${money(staked)} staked · tap a leg to jump to the fight</div>`;
       $("ticketBackdrop").classList.add("open");
     };
     window.closeTicket = () => $("ticketBackdrop").classList.remove("open");
