@@ -179,13 +179,16 @@
       -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
       mix-blend-mode: hard-light; }
     .dmg.on { opacity: .9; }
-    .zones { position: absolute; top: 24%; z-index: 12; display: flex; flex-direction: column; gap: 14vh; pointer-events: none; }
+    .fig .hit { position: absolute; inset: 0; height: 100%; width: auto; pointer-events: none; opacity: 0; transition: opacity .9s; }
+    .fig .hit.on { opacity: var(--o, 0); }
+    .zone-title { font-size: 8px; font-weight: 900; letter-spacing: .1em; color: rgba(255,255,255,.6); padding: 0 4px; margin-bottom: -10vh; }
+    .zones { position: absolute; top: 20%; z-index: 12; display: flex; flex-direction: column; gap: 11vh; pointer-events: none; }
     .pane.dog .zones { left: 46px; } .pane.fav .zones { right: 46px; align-items: flex-end; }
     .zone { padding: 4px 8px; border-radius: 12px; font-size: 10px; font-weight: 900; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .zone b { font-size: 13px; margin-left: 4px; }
     .zone .heat { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-    .pane.lost .fig img { filter: grayscale(.9) brightness(.55) drop-shadow(0 14px 28px rgba(0,0,0,.9)); }
-    .pane.won .fig img { filter: drop-shadow(0 0 26px rgba(62,224,127,.5)) drop-shadow(0 14px 28px rgba(0,0,0,.9)); }
+    .pane.lost .fig img:not(.hit) { filter: grayscale(.9) brightness(.55) drop-shadow(0 14px 28px rgba(0,0,0,.9)); }
+    .pane.won .fig img:not(.hit) { filter: drop-shadow(0 0 26px rgba(62,224,127,.5)) drop-shadow(0 14px 28px rgba(0,0,0,.9)); }
     .stamp { position: absolute; top: 46px; z-index: 14; padding: 6px 12px; border-radius: 14px; font-size: 18px; font-weight: 900; letter-spacing: .08em; transform: rotate(-8deg); }
     .pane.dog .stamp { left: 14px; } .pane.fav .stamp { right: 14px; transform: rotate(8deg); }
     .stamp.win { color: #3ee07f; border-color: rgba(62,224,127,.6) !important; }
@@ -334,8 +337,7 @@
       el.dataset.t = t; el.src = TIERS[t](el.dataset.p);
     };
     window.imgOk = (el) => {
-      const o = el.nextElementSibling;
-      if (o && o.classList.contains("dmg")) { const u = `url("${el.currentSrc || el.src}")`; o.style.webkitMaskImage = u; o.style.maskImage = u; o.classList.add("on"); }
+      el.parentElement.querySelectorAll(".hit").forEach(h => { h.src = el.currentSrc || el.src; h.onload = () => h.classList.add("on"); });
       const t = Number(el.dataset.t);
       if (t !== bestTier && t < TIERS.length - 1) { bestTier = t; try { localStorage.setItem("ufc-img-tier", t); } catch (e) {} }
     };
@@ -397,6 +399,7 @@
       return { f, me, opp };
     }
     const fightLive = (f) => f && !f.final && f.state === "in" && f.round > 0;
+    const clk = (f) => (f.clock && f.clock !== "-" && f.clock !== "0:00") ? f.clock : "";
     async function pollLive() {
       try {
         const r = await fetch("/api/live", { cache: "no-store" });
@@ -415,6 +418,20 @@
       const t = Math.min(n / 25, 1);
       const g = Math.round(210 - 190 * t), a = (0.35 + 0.5 * t).toFixed(2);
       return `rgba(255,${g},40,${a})`;
+    }
+    function hitLayers(st) {
+      const zones = [
+        { n: st.head.l + st.kd * 6, mask: "linear-gradient(to bottom, #000 0%, #000 13%, transparent 19%)" },
+        { n: st.body.l, mask: "linear-gradient(to bottom, transparent 15%, #000 21%, #000 45%, transparent 52%)" },
+        { n: st.legs.l, mask: "linear-gradient(to bottom, transparent 48%, #000 56%, #000 100%)" }
+      ];
+      return zones.map(z => {
+        if (!z.n) return "";
+        const t = Math.min(z.n / 20, 1);
+        const hue = Math.round(22 - 62 * t);            // yellow -> deep red
+        const o = (0.4 + 0.55 * t).toFixed(2);
+        return `<img class="hit" alt="" style="--o:${o};-webkit-mask-image:${z.mask};mask-image:${z.mask};filter:grayscale(1) brightness(.75) sepia(1) saturate(14) hue-rotate(${hue}deg) contrast(1.2)" />`;
+      }).join("");
     }
     function dmgGradient(st) {
       const h = heatColor(st.head.l + st.kd * 6), b = heatColor(st.body.l), l = heatColor(st.legs.l);
@@ -495,7 +512,7 @@
       const g = (o, k) => (o[k] && o[k].l) || 0;
       let judges = "";
       if (f.final && f.method === "Decision" && L.scores.length) judges = row("JUDGES", L.scores.join(" · "), R.scores.join(" · "), 0, 0);
-      const status = f.final ? `FINAL · ${f.method || ""}${f.method && f.method !== "Decision" ? ` R${f.round} ${f.clock}` : ""}` : fightLive(f) ? `LIVE · R${f.round} ${f.clock}` : f.detail;
+      const status = f.final ? `FINAL · ${f.method || ""}${f.method && f.method !== "Decision" ? ` R${f.round} ${f.clock}` : ""}` : fightLive(f) ? `LIVE · R${f.round} ${clk(f)}` : f.detail;
       $("statsSheet").innerHTML = `
         <div class="shead"><div class="n d">${left.fighter.name}${L.winner ? " ✓" : ""}</div><div class="mid">${status}</div><div class="n f">${right.fighter.name}${R.winner ? " ✓" : ""}</div></div>
         <div class="sheet-scroll">
@@ -642,9 +659,9 @@
       const stamp = won ? `<div class="stamp lg win">WIN<small>${resTxt}</small></div>` : lost ? `<div class="stamp lg loss">LOSS<small>${resTxt}</small></div>` : "";
       const absorbed = lf.opp && lf.opp.stats;
       const record = (lf.me && lf.me.record) || fighter.record;
-      const zones = absorbed ? `<div class="zones">${[["HEAD", absorbed.head.l + ""], ["BODY", absorbed.body.l + ""], ["LEGS", absorbed.legs.l + ""]].map(([z, n]) =>
+      const zones = absorbed ? `<div class="zones"><div class="zone-title">STRIKES TAKEN</div>${[["HEAD", absorbed.head.l + ""], ["BODY", absorbed.body.l + ""], ["LEGS", absorbed.legs.l + ""]].map(([z, n]) =>
         `<div class="zone lg"><span class="heat" style="background:${heatColor(+n || 0.0001).replace(/,[\d.]+\)$/, ",1)")}"></span>${z}<b>${n}</b></div>`).join("")}</div>` : "";
-      const dmg = absorbed ? `<div class="dmg" style="background:${dmgGradient(absorbed)}"></div>` : "";
+      const dmg = absorbed ? hitLayers(absorbed) : "";
       pane.innerHTML = `
         <div class="pane-top">
           <div class="odds-badge lg press ${tint}" onclick="openEditor('${side}')"><span class="tag">${isDog ? "DOG" : "FAV"}</span><span>${fmtOdds(odds)}</span><span style="opacity:.6;font-size:10px">▾</span></div>
@@ -681,7 +698,7 @@
           const w = f.fighters.find(k => k.winner);
           line = `<div class="live-line"><span class="grn">FINAL</span> ${w ? lastName(w.name) + " · " : ""}${f.method || ""}${f.method && f.method !== "Decision" ? ` R${f.round} ${f.clock}` : ""}${btn}</div>`;
         } else if (fightLive(f)) {
-          line = `<div class="live-line"><span class="live-dot"></span><span class="red">LIVE</span> R${f.round} ${f.clock}${btn}</div>`;
+          line = `<div class="live-line"><span class="live-dot"></span><span class="red">LIVE</span> R${f.round} ${clk(f)}${btn}</div>`;
         } else if (f.status === "STATUS_PRE_FIGHT") {
           line = `<div class="live-line"><span class="red">UP NEXT · WALKOUTS</span></div>`;
         }
@@ -773,7 +790,7 @@
         return;
       }
       if (fightLive(lf)) {
-        el.innerHTML = `<span class="live-dot"></span><div><div class="cd-label">Round ${lf.round}</div><div class="cd-sub">of ${lf.rounds}</div></div><span class="cd-time">${lf.clock}</span>`;
+        el.innerHTML = `<span class="live-dot"></span><div><div class="cd-label">Round ${lf.round}</div><div class="cd-sub">of ${lf.rounds}</div></div><span class="cd-time">${clk(lf) || "LIVE"}</span>`;
         return;
       }
       if (lf && lf.status === "STATUS_PRE_FIGHT") {
